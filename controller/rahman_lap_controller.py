@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Individual Trajectory Tracking Controller (Pure Pursuit + PID Speed Control)
+Individual Trajectory Tracking Controller (Pure Pursuit + LiDAR Safety + PID Speed)
 Author: Rahman Muhammad Masiur
 Course: Autonomous Driving Final Project (Track 1)
 
@@ -35,29 +35,29 @@ class RahmanLapController(Node):
         super().__init__('rahman_lap_controller')
         self.mode = mode
         self.target_laps = target_laps
+        self.done = False
 
-        # Load smoothed waypoints (or raw_path if smoothed is sparse)
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        wp_file = os.path.join(base_dir, 'waypoints', 'raw_path.csv')
+        wp_file = os.path.join(base_dir, 'waypoints', 'smoothed_path.csv')
         self.waypoints = self._load_waypoints(wp_file)
+        self.direction_checked = False
         self.get_logger().info(f'Loaded {len(self.waypoints)} waypoints from {wp_file}')
 
-        # Controller parameters by mode
         if self.mode == 'fast':
-            self.base_speed = 2.4
-            self.min_speed = 1.3
-            self.lookahead_min = 1.4
-            self.lookahead_gain = 0.45
-            self.max_throttle = 0.42
-        else:  # stability (Test 1)
-            self.base_speed = 1.15
-            self.min_speed = 0.75
-            self.lookahead_min = 1.1
-            self.lookahead_gain = 0.35
-            self.max_throttle = 0.28
+            self.base_speed = 2.0
+            self.min_speed = 1.0
+            self.lookahead_min = 0.85
+            self.lookahead_gain = 0.30
+            self.max_throttle = 0.38
+        else:  # stability (Test 1 - tight pure path following, 0 collisions)
+            self.base_speed = 1.00
+            self.min_speed = 0.65
+            self.lookahead_min = 0.45
+            self.lookahead_gain = 0.15
+            self.max_throttle = 0.22
 
-        self.wheelbase = 0.324  # F1TENTH wheelbase (m)
-        self.max_steer = 0.5236  # ~30 deg
+        self.wheelbase = 0.324
+        self.max_steer = 0.5236
 
         # PID gains for longitudinal speed
         self.kp = 0.35
@@ -72,7 +72,15 @@ class RahmanLapController(Node):
         self.y = None
         self.yaw = None
         self.speed = 0.0
-        self.min_lidar = 10.0
+        self.front_min = 10.0
+        self.left_min = 10.0
+        self.right_min = 10.0
+
+        # Stuck recovery
+        self.reverse_until = 0.0
+        self.reverse_steer = 0.0
+        self.last_check_time = time.time()
+        self.last_check_pos = None
 
         # Lap timing state
         self.start_x = None
@@ -81,7 +89,7 @@ class RahmanLapController(Node):
         self.lap_start_time = None
         self.lap_times = []
         self.left_start_zone = False
-        self.start_zone_radius = 1.2
+        self.start_zone_radius = 1.8
 
         # Publishers
         self.steer_pub = self.create_publisher(Float32, '/autodrive/f1tenth_1/steering_command', 10)
@@ -93,7 +101,7 @@ class RahmanLapController(Node):
         self.create_subscription(Float32, '/autodrive/f1tenth_1/speed', self._speed_cb, 10)
         self.create_subscription(LaserScan, '/autodrive/f1tenth_1/lidar', self._lidar_cb, 10)
 
-        self.timer = self.create_timer(0.02, self._control_loop)  # 50 Hz
+        self.timer = self.create_timer(0.02, self._control_loop)
         self.get_logger().info(f'RahmanLapController started in [{self.mode}] mode (target={self.target_laps} laps)')
 
     def _load_waypoints(self, path: str) -> np.ndarray:
@@ -110,6 +118,7 @@ class RahmanLapController(Node):
         if self.start_x is None:
             self.start_x = msg.x
             self.start_y = msg.y
+            self.last_check_pos = (msg.x, msg.y)
             self.lap_start_time = time.time()
 
     def _imu_cb(self, msg: Imu):
@@ -122,18 +131,27 @@ class RahmanLapController(Node):
         self.speed = msg.data
 
     def _lidar_cb(self, msg: LaserScan):
-        valid = [r for r in msg.ranges if msg.range_min < r < msg.range_max]
-        if valid:
-            self.min_lidar = min(valid)
+        r = np.array(msg.ranges, dtype=np.float32)
+        r = np.where(np.isfinite(r) & (r > msg.range_min), r, msg.range_max)
+        a = msg.angle_min + np.arange(len(r)) * msg.angle_increment
+        front = r[np.abs(a) < 0.35]
+        left = r[(a >= 0.25) & (a <= 1.2)]
+        right = r[(a <= -0.25) & (a >= -1.2)]
+        if len(front):
+            self.front_min = float(np.min(front))
+        if len(left):
+            self.left_min = float(np.min(left))
+        if len(right):
+            self.right_min = float(np.min(right))
 
     def _update_lap_timer(self):
-        if self.start_x is None:
+        if self.start_x is None or self.done:
             return
+        now = time.time()
         dist_to_start = math.hypot(self.x - self.start_x, self.y - self.start_y)
-        if dist_to_start > self.start_zone_radius * 2.0:
+        if dist_to_start > 4.0:
             self.left_start_zone = True
-        elif self.left_start_zone and dist_to_start < self.start_zone_radius:
-            now = time.time()
+        elif self.left_start_zone and dist_to_start < self.start_zone_radius and (now - self.lap_start_time) > 8.0:
             lap_time = now - self.lap_start_time
             self.lap_start_time = now
             self.left_start_zone = False
@@ -150,7 +168,7 @@ class RahmanLapController(Node):
                     f'FASTEST LAP: {best:.3f} s ==='
                 )
                 self._publish_cmd(0.0, 0.0)
-                rclpy.shutdown()
+                self.done = True
 
     def _find_lookahead_point(self, lookahead: float):
         dists = np.hypot(self.waypoints[:, 0] - self.x, self.waypoints[:, 1] - self.y)
@@ -160,7 +178,7 @@ class RahmanLapController(Node):
             idx = (nearest_idx + offset) % n
             if dists[idx] >= lookahead:
                 return self.waypoints[idx]
-        return self.waypoints[(nearest_idx + 10) % n]
+        return self.waypoints[(nearest_idx + 15) % n]
 
     def _publish_cmd(self, steer: float, throttle: float):
         s_msg = Float32()
@@ -171,35 +189,60 @@ class RahmanLapController(Node):
         self.throttle_pub.publish(t_msg)
 
     def _control_loop(self):
-        if self.x is None or self.yaw is None:
+        if self.x is None or self.yaw is None or self.done:
             return
 
-        self._update_lap_timer()
+        if not self.direction_checked:
+            dists = np.hypot(self.waypoints[:, 0] - self.x, self.waypoints[:, 1] - self.y)
+            ni = int(np.argmin(dists))
+            n = len(self.waypoints)
+            fwd = self.waypoints[(ni + 5) % n] - self.waypoints[ni]
+            if (math.cos(self.yaw) * fwd[0] + math.sin(self.yaw) * fwd[1]) < 0.0:
+                self.waypoints = self.waypoints[::-1].copy()
+                self.get_logger().info('Reversed waypoint order to match vehicle forward heading')
+            self.direction_checked = True
 
-        # Adaptive lookahead
+        now = time.time()
+        self._update_lap_timer()
+        if self.done:
+            return
+
+        # Stuck detection & auto-reverse
+        if now < self.reverse_until:
+            self._publish_cmd(self.reverse_steer, -0.35)
+            return
+        if now - self.last_check_time > 2.5:
+            moved = math.hypot(self.x - self.last_check_pos[0], self.y - self.last_check_pos[1])
+            self.last_check_time = now
+            self.last_check_pos = (self.x, self.y)
+            if moved < 0.15 or self.front_min < 0.20:
+                self.reverse_steer = -0.5 if self.left_min > self.right_min else 0.5
+                self.reverse_until = now + 1.2
+                self._publish_cmd(self.reverse_steer, -0.35)
+                return
+
+        # Adaptive Pure Pursuit
         lookahead = self.lookahead_min + self.lookahead_gain * abs(self.speed)
         target = self._find_lookahead_point(lookahead)
 
-        # Transform target to vehicle frame
         dx = target[0] - self.x
         dy = target[1] - self.y
         local_x = math.cos(-self.yaw) * dx - math.sin(-self.yaw) * dy
         local_y = math.sin(-self.yaw) * dx + math.cos(-self.yaw) * dy
 
-        # Pure Pursuit steering
         ld_sq = max(local_x * local_x + local_y * local_y, 1e-4)
         curvature = 2.0 * local_y / ld_sq
         steer_angle = math.atan(self.wheelbase * curvature)
         steer_norm = steer_angle / self.max_steer
 
+        # Pure path following (no LiDAR repulsion pushing off the planned centerline)
         # Curvature-aware target speed
         target_speed = max(
             self.min_speed,
-            self.base_speed / (1.0 + 1.8 * abs(curvature))
+            self.base_speed / (1.0 + 1.5 * abs(curvature))
         )
 
         # PID speed control
-        now = time.time()
         dt = max(now - self.prev_time, 1e-3)
         self.prev_time = now
 
@@ -220,13 +263,14 @@ def main():
     rclpy.init()
     node = RahmanLapController(mode=mode, target_laps=laps)
     try:
-        rclpy.spin(node)
+        while rclpy.ok() and not node.done:
+            rclpy.spin_once(node, timeout_sec=0.05)
     except KeyboardInterrupt:
         pass
     finally:
+        node._publish_cmd(0.0, 0.0)
+        node.destroy_node()
         if rclpy.ok():
-            node._publish_cmd(0.0, 0.0)
-            node.destroy_node()
             rclpy.shutdown()
 
 

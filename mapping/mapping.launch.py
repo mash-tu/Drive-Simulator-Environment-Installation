@@ -1,19 +1,17 @@
 import os
 from launch import LaunchDescription
+from launch.actions import ExecuteProcess
 from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    params_file = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
-        'slam_toolbox_params.yaml',
-    )
+    here = os.path.dirname(os.path.abspath(__file__))
+    params_file = os.path.join(here, 'slam_toolbox_params.yaml')
+    tf_script = os.path.join(here, 'tf_bridge.py')
 
     return LaunchDescription([
-        Node(
-            package='f1tenth_global_planner',
-            executable='sim_tf_broadcaster_node',
-            name='sim_tf_broadcaster',
+        ExecuteProcess(
+            cmd=['python3', tf_script],
             output='screen',
         ),
         Node(
