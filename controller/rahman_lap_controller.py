@@ -4,9 +4,14 @@ Individual Trajectory Tracking Controller (Pure Pursuit + LiDAR Safety + PID Spe
 Author: Rahman Muhammad Masiur
 Course: Autonomous Driving Final Project (Track 1)
 
+Subscribes to /planned_path (published once with TRANSIENT_LOCAL QoS by path_player.py,
+with standalone CSV fallback), advances forward-only through waypoint indices, tracks
+the path with adaptive Pure Pursuit, detects final->first index wrap for lap counting,
+and stops cleanly after reaching target_laps.
+
 Supports two profiles:
-  - stability : Conservative speed profile for 10 consecutive collision-free laps (Test 1)
-  - fast      : Aggressive speed profile for fastest lap time (Test 2)
+  - stability : Conservative speed profile (0.45-0.80 m/s, look-ahead 0.55-0.88 m)
+  - fast      : Higher speed profile for fastest lap time
 """
 
 import csv
@@ -18,7 +23,9 @@ import numpy as np
 
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import Point
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from geometry_msgs.msg import Point, PoseStamped
+from nav_msgs.msg import Path
 from sensor_msgs.msg import Imu, LaserScan
 from std_msgs.msg import Float32
 
@@ -30,48 +37,79 @@ def quat_to_yaw(x: float, y: float, z: float, w: float) -> float:
     return math.atan2(siny_cosp, cosy_cosp)
 
 
+def _strip_duplicate_end(pts: np.ndarray) -> np.ndarray:
+    """Drop duplicated closing waypoint so index (N-1) -> 0 is a clean wrap."""
+    if len(pts) > 2 and math.hypot(*(pts[0] - pts[-1])) < 1e-3:
+        return pts[:-1]
+    return pts
+
+
 class RahmanLapController(Node):
-    def __init__(self, mode: str = 'stability', target_laps: int = 10):
+    def __init__(self, mode: str = 'stability', target_laps: int = 1):
         super().__init__('rahman_lap_controller')
         self.mode = mode
         self.target_laps = target_laps
         self.done = False
+        self.stopping_until = None
 
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        wp_file = os.path.join(base_dir, 'waypoints', 'smoothed_path.csv')
-        self.waypoints = self._load_waypoints(wp_file)
+        self.fallback_wp_file = os.path.join(base_dir, 'waypoints', 'smoothed_path.csv')
+
+        self.waypoints = None
+        self.wp_spacing = 0.115
+        self.path_loaded = False
         self.direction_checked = False
-        self.get_logger().info(f'Loaded {len(self.waypoints)} waypoints from {wp_file}')
+        self.node_start_time = time.monotonic()
 
         if self.mode == 'fast':
-            self.base_speed = 2.0
-            self.min_speed = 1.0
-            self.lookahead_min = 0.85
-            self.lookahead_gain = 0.30
-            self.max_throttle = 0.38
-        else:  # stability (Test 1 - tight pure path following, 0 collisions)
-            self.base_speed = 1.00
-            self.min_speed = 0.65
-            self.lookahead_min = 0.45
-            self.lookahead_gain = 0.15
-            self.max_throttle = 0.22
+            self.base_speed = 1.05
+            self.min_speed = 0.55
+            self.lookahead_min = 0.70
+            self.lookahead_max = 1.15
+            self.max_throttle = 0.040
+            self.ff_gain = 0.010
+            self.kp = 0.020
+            self.ki = 0.006
+            self.kd = 0.0
+        else:  # stability (first test: short look-ahead 0.55-0.88 m, speed 0.45-0.76 m/s)
+            self.base_speed = 0.76      # speed ceiling [m/s] (keeps peak <= 0.80 m/s)
+            self.min_speed = 0.45       # speed floor   [m/s]
+            self.lookahead_min = 0.55   # [m]
+            self.lookahead_max = 0.88   # [m]
+            self.max_throttle = 0.028
+            self.ff_gain = 0.009
+            self.kp = 0.018
+            self.ki = 0.006
+            self.kd = 0.0
+
+        # Forward-only index progress tracking
+        self.search_window = 28       # waypoints ahead searched each cycle (~3.2 m)
+        self.wp_idx = None
+        self.progress_since_lap = 0
 
         self.wheelbase = 0.324
         self.max_steer = 0.5236
 
-        # PID gains for longitudinal speed
-        self.kp = 0.35
-        self.ki = 0.05
-        self.kd = 0.02
+        # PID state
         self.integral_err = 0.0
         self.prev_err = 0.0
-        self.prev_time = time.time()
+        self.prev_time = time.monotonic()
 
-        # Vehicle state
+        # Vehicle state (IPS + IMU + kinematic dead-reckoning prediction)
         self.x = None
         self.y = None
+        self.x_pred = None
+        self.y_pred = None
+        self.prev_ips_x = None
+        self.prev_ips_y = None
+        self.prev_ips_time = None
+        self.last_ips_time = None
         self.yaw = None
+        self.yaw_pred = None
+        self.last_steer_cmd = 0.0
+        self.last_throttle_cmd = 0.0
         self.speed = 0.0
+        self.speed_pred = 0.0
         self.front_min = 10.0
         self.left_min = 10.0
         self.right_min = 10.0
@@ -79,7 +117,7 @@ class RahmanLapController(Node):
         # Stuck recovery
         self.reverse_until = 0.0
         self.reverse_steer = 0.0
-        self.last_check_time = time.time()
+        self.last_check_time = time.monotonic()
         self.last_check_pos = None
 
         # Lap timing state
@@ -88,47 +126,134 @@ class RahmanLapController(Node):
         self.lap_count = 0
         self.lap_start_time = None
         self.lap_times = []
-        self.left_start_zone = False
-        self.start_zone_radius = 1.8
 
         # Publishers
         self.steer_pub = self.create_publisher(Float32, '/autodrive/f1tenth_1/steering_command', 10)
         self.throttle_pub = self.create_publisher(Float32, '/autodrive/f1tenth_1/throttle_command', 10)
+        self.path_pub = None
 
-        # Subscribers
+        # Subscribe to latched /planned_path from path_player.py
+        latched_qos = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
+        self.create_subscription(Path, '/planned_path', self._path_cb, latched_qos)
+
+        # Vehicle sensor subscribers
         self.create_subscription(Point, '/autodrive/f1tenth_1/ips', self._ips_cb, 10)
         self.create_subscription(Imu, '/autodrive/f1tenth_1/imu', self._imu_cb, 10)
-        self.create_subscription(Float32, '/autodrive/f1tenth_1/speed', self._speed_cb, 10)
         self.create_subscription(LaserScan, '/autodrive/f1tenth_1/lidar', self._lidar_cb, 10)
 
         self.timer = self.create_timer(0.02, self._control_loop)
-        self.get_logger().info(f'RahmanLapController started in [{self.mode}] mode (target={self.target_laps} laps)')
+        self.get_logger().info(
+            f'RahmanLapController started in [{self.mode}] mode '
+            f'(target={self.target_laps} laps, speed={self.min_speed:.2f}-{self.base_speed:.2f} m/s, '
+            f'lookahead={self.lookahead_min:.2f}-{self.lookahead_max:.2f} m)'
+        )
 
-    def _load_waypoints(self, path: str) -> np.ndarray:
+    def _set_waypoints(self, pts: np.ndarray, source: str):
+        pts = _strip_duplicate_end(np.asarray(pts, dtype=np.float64))
+        self.waypoints = pts
+        self.wp_spacing = float(np.mean(np.hypot(*np.diff(pts, axis=0).T)))
+        self.path_loaded = True
+        self.get_logger().info(f'Loaded {len(self.waypoints)} waypoints ({source}, spacing={self.wp_spacing:.3f} m)')
+
+    def _path_cb(self, msg: Path):
+        if self.path_loaded or not msg.poses:
+            return
+        pts = np.array([[ps.pose.position.x, ps.pose.position.y] for ps in msg.poses], dtype=np.float64)
+        self._set_waypoints(pts, 'from /planned_path')
+
+    def _load_fallback_csv(self):
         pts = []
-        with open(path, 'r') as f:
+        with open(self.fallback_wp_file, 'r') as f:
             reader = csv.DictReader(f)
             for row in reader:
                 pts.append([float(row['x']), float(row['y'])])
-        return np.array(pts)
+        self._set_waypoints(np.array(pts, dtype=np.float64), f'fallback CSV {self.fallback_wp_file}')
+        latched_qos = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
+        self.path_pub = self.create_publisher(Path, '/planned_path', latched_qos)
+        self._publish_path_once()
+
+    def _publish_path_once(self):
+        if self.path_pub is None or self.waypoints is None:
+            return
+        msg = Path()
+        msg.header.frame_id = 'map'
+        msg.header.stamp = self.get_clock().now().to_msg()
+        for x, y in self.waypoints:
+            ps = PoseStamped()
+            ps.header = msg.header
+            ps.pose.position.x = float(x)
+            ps.pose.position.y = float(y)
+            ps.pose.orientation.w = 1.0
+            msg.poses.append(ps)
+        self.path_pub.publish(msg)
 
     def _ips_cb(self, msg: Point):
+        now = time.monotonic()
+        if self.x is not None and math.hypot(msg.x - self.x, msg.y - self.y) > 3.0:
+            # Simulator Reset detected: re-initialize start line and direction check
+            self.start_x = None
+            self.start_y = None
+            self.direction_checked = False
+            self.wp_idx = None
+            self.progress_since_lap = 0
+            self.integral_err = 0.0
+            self.prev_err = 0.0
+            self.speed = 0.0
+            self.speed_pred = 0.0
+            self.last_throttle_cmd = 0.0
+            self.prev_ips_x = None
+            self.prev_ips_y = None
+            self.prev_ips_time = None
+            self.get_logger().info('Simulator reset detected -> re-initializing start pose')
+
+        # Estimate signed linear speed (m/s) from consecutive IPS updates separated by >= 0.08s
+        if self.prev_ips_x is None or self.prev_ips_time is None or (now - self.prev_ips_time) >= 2.5:
+            self.prev_ips_x = msg.x
+            self.prev_ips_y = msg.y
+            self.prev_ips_time = now
+        else:
+            dt_ips = now - self.prev_ips_time
+            if dt_ips >= 0.08:
+                dx = msg.x - self.prev_ips_x
+                dy = msg.y - self.prev_ips_y
+                v_mag = math.hypot(dx, dy) / dt_ips
+                dot = (dx * math.cos(self.yaw) + dy * math.sin(self.yaw)) if self.yaw is not None else 1.0
+                v_signed = v_mag if dot >= 0.0 else -v_mag
+                self.speed = 0.80 * v_signed + 0.20 * self.speed
+                self.speed_pred = self.speed
+                self.prev_ips_x = msg.x
+                self.prev_ips_y = msg.y
+                self.prev_ips_time = now
+
         self.x = msg.x
         self.y = msg.y
-        if self.start_x is None:
-            self.start_x = msg.x
-            self.start_y = msg.y
-            self.last_check_pos = (msg.x, msg.y)
-            self.lap_start_time = time.time()
+        self.x_pred = msg.x
+        self.y_pred = msg.y
+        self.last_ips_time = now
+
+        if self.waypoints is not None and self.start_x is None:
+            dists = np.hypot(self.waypoints[:, 0] - self.x, self.waypoints[:, 1] - self.y)
+            if float(np.min(dists)) < 2.5:
+                self.start_x = msg.x
+                self.start_y = msg.y
+                self.last_check_pos = (msg.x, msg.y)
+                self.last_check_time = now
+                self.lap_start_time = now
 
     def _imu_cb(self, msg: Imu):
         self.yaw = quat_to_yaw(
             msg.orientation.x, msg.orientation.y,
             msg.orientation.z, msg.orientation.w
         )
-
-    def _speed_cb(self, msg: Float32):
-        self.speed = msg.data
+        self.yaw_pred = self.yaw
 
     def _lidar_cb(self, msg: LaserScan):
         r = np.array(msg.ranges, dtype=np.float32)
@@ -144,131 +269,276 @@ class RahmanLapController(Node):
         if len(right):
             self.right_min = float(np.min(right))
 
-    def _update_lap_timer(self):
-        if self.start_x is None or self.done:
-            return
-        now = time.time()
-        dist_to_start = math.hypot(self.x - self.start_x, self.y - self.start_y)
-        if dist_to_start > 4.0:
-            self.left_start_zone = True
-        elif self.left_start_zone and dist_to_start < self.start_zone_radius and (now - self.lap_start_time) > 8.0:
-            lap_time = now - self.lap_start_time
-            self.lap_start_time = now
-            self.left_start_zone = False
-            self.lap_count += 1
-            self.lap_times.append(lap_time)
-            best = min(self.lap_times)
-            self.get_logger().info(
-                f'LAP {self.lap_count}/{self.target_laps} COMPLETED | '
-                f'Time: {lap_time:.3f} s | Best: {best:.3f} s'
-            )
-            if self.lap_count >= self.target_laps:
-                self.get_logger().info(
-                    f'=== TARGET REACHED ({self.target_laps} LAPS) | '
-                    f'FASTEST LAP: {best:.3f} s ==='
-                )
-                self._publish_cmd(0.0, 0.0)
-                self.done = True
-
-    def _find_lookahead_point(self, lookahead: float):
-        dists = np.hypot(self.waypoints[:, 0] - self.x, self.waypoints[:, 1] - self.y)
-        nearest_idx = int(np.argmin(dists))
+    def _init_path_index(self, px: float, py: float, yaw: float):
+        """One-time global search: orient the path and pick the starting index near waypoint 0."""
         n = len(self.waypoints)
-        for offset in range(n):
-            idx = (nearest_idx + offset) % n
-            if dists[idx] >= lookahead:
-                return self.waypoints[idx]
-        return self.waypoints[(nearest_idx + 15) % n]
+        dists = np.hypot(self.waypoints[:, 0] - px, self.waypoints[:, 1] - py)
+        ni = int(np.argmin(dists))
+        fwd = self.waypoints[(ni + 5) % n] - self.waypoints[ni]
+        if (math.cos(yaw) * fwd[0] + math.sin(yaw) * fwd[1]) < 0.0:
+            # Reverse travel direction while keeping waypoint 0 as the start/finish point
+            self.waypoints = np.vstack([self.waypoints[:1], self.waypoints[:0:-1]])
+            self._publish_path_once()
+            dists = np.hypot(self.waypoints[:, 0] - px, self.waypoints[:, 1] - py)
+            ni = int(np.argmin(dists))
+            self.get_logger().info('Reversed waypoint order to match vehicle forward heading')
+        self.wp_idx = ni
+        self.progress_since_lap = 0
+        self.direction_checked = True
+        self.get_logger().info(
+            f'Path index initialised at {ni}/{n - 1} ({dists[ni]:.2f} m from waypoint)'
+        )
 
-    def _publish_cmd(self, steer: float, throttle: float):
+    def _advance_index(self, px: float, py: float):
+        """Forward-only search: the progress index can only move ahead within a small window."""
+        n = len(self.waypoints)
+        idxs = (self.wp_idx + np.arange(self.search_window + 1)) % n
+        d = np.hypot(self.waypoints[idxs, 0] - px, self.waypoints[idxs, 1] - py)
+        k = int(np.argmin(d))
+        if k == 0:
+            return
+        new_idx = int(idxs[k])
+        wrapped = new_idx < self.wp_idx   # final -> first index wrap
+        self.wp_idx = new_idx
+        self.progress_since_lap += k
+        if wrapped:
+            self._on_index_wrap()
+
+    def _on_index_wrap(self):
+        n = len(self.waypoints)
+        now = time.monotonic()
+        # A wrap right after starting slightly behind waypoint 0 is the start line, not a lap
+        if self.progress_since_lap < n // 2:
+            self.get_logger().info(
+                f'Start line crossed (index wrap after {self.progress_since_lap} pts) '
+                f'-> lap timing starts now'
+            )
+            self.progress_since_lap = 0
+            self.lap_start_time = now
+            return
+        lap_time = now - self.lap_start_time
+        self.lap_start_time = now
+        self.progress_since_lap = 0
+        self.lap_count += 1
+        self.lap_times.append(lap_time)
+        best = min(self.lap_times)
+        self.get_logger().info(
+            f'LAP {self.lap_count}/{self.target_laps} COMPLETED | '
+            f'Time: {lap_time:.3f} s | Best: {best:.3f} s'
+        )
+        if self.lap_count >= self.target_laps:
+            self.get_logger().info(
+                f'=== TARGET REACHED ({self.target_laps} LAPS) | '
+                f'FASTEST LAP: {best:.3f} s ==='
+            )
+            self.stopping_until = now + 1.0
+
+    def _find_lookahead_point(self, px: float, py: float, lookahead: float):
+        """Pure Pursuit goal: interpolate to exact lookahead distance ahead of wp_idx."""
+        n = len(self.waypoints)
+        max_steps = int(math.ceil(2.0 * self.lookahead_max / self.wp_spacing)) + 5
+        prev_wp = self.waypoints[self.wp_idx]
+        prev_d = math.hypot(prev_wp[0] - px, prev_wp[1] - py)
+        for offset in range(1, max_steps):
+            idx = (self.wp_idx + offset) % n
+            curr_wp = self.waypoints[idx]
+            curr_d = math.hypot(curr_wp[0] - px, curr_wp[1] - py)
+            if curr_d >= lookahead:
+                if curr_d > prev_d + 1e-6 and prev_d < lookahead:
+                    t = float(np.clip((lookahead - prev_d) / (curr_d - prev_d), 0.0, 1.0))
+                    return prev_wp + t * (curr_wp - prev_wp)
+                return curr_wp
+            prev_wp = curr_wp
+            prev_d = curr_d
+        fallback = int(math.ceil(lookahead / self.wp_spacing))
+        return self.waypoints[(self.wp_idx + fallback) % n]
+
+    def _preview_curvature(self) -> float:
+        """Estimate max upcoming path curvature over ~1.8 m ahead of wp_idx."""
+        n = len(self.waypoints)
+        max_k = 0.0
+        for off in (0, 3, 6, 9, 12):
+            p0 = self.waypoints[(self.wp_idx + off) % n]
+            p1 = self.waypoints[(self.wp_idx + off + 3) % n]
+            p2 = self.waypoints[(self.wp_idx + off + 6) % n]
+            v1 = p1 - p0
+            v2 = p2 - p1
+            cross = v1[0] * v2[1] - v1[1] * v2[0]
+            denom = max(float(np.linalg.norm(v1) * np.linalg.norm(v2) * np.linalg.norm(p2 - p0)), 1e-6)
+            k = abs(2.0 * cross / denom)
+            if k > max_k:
+                max_k = k
+        return max_k
+
+    def _publish_cmd(self, steer: float, throttle: float, min_throttle: float = -0.5, max_throttle: float = None):
+        s_clipped = float(np.clip(steer, -1.0, 1.0))
+        upper = self.max_throttle if max_throttle is None else max_throttle
+        t_clipped = float(np.clip(throttle, min_throttle, upper))
+        self.last_steer_cmd = s_clipped
+        self.last_throttle_cmd = t_clipped
         s_msg = Float32()
-        s_msg.data = float(np.clip(steer, -1.0, 1.0))
+        s_msg.data = s_clipped
         t_msg = Float32()
-        t_msg.data = float(np.clip(throttle, -0.5, self.max_throttle))
+        t_msg.data = t_clipped
         self.steer_pub.publish(s_msg)
         self.throttle_pub.publish(t_msg)
 
     def _control_loop(self):
-        if self.x is None or self.yaw is None or self.done:
-            return
-
-        if not self.direction_checked:
-            dists = np.hypot(self.waypoints[:, 0] - self.x, self.waypoints[:, 1] - self.y)
-            ni = int(np.argmin(dists))
-            n = len(self.waypoints)
-            fwd = self.waypoints[(ni + 5) % n] - self.waypoints[ni]
-            if (math.cos(self.yaw) * fwd[0] + math.sin(self.yaw) * fwd[1]) < 0.0:
-                self.waypoints = self.waypoints[::-1].copy()
-                self.get_logger().info('Reversed waypoint order to match vehicle forward heading')
-            self.direction_checked = True
-
-        now = time.time()
-        self._update_lap_timer()
         if self.done:
             return
+        now = time.monotonic()
 
-        # Stuck detection & auto-reverse
-        if now < self.reverse_until:
-            self._publish_cmd(self.reverse_steer, -0.35)
+        # Physical stop sequence after completing target laps
+        if self.stopping_until is not None:
+            if now < self.stopping_until:
+                brake = -0.012 if self.speed > 0.30 else 0.0
+                self._publish_cmd(0.0, brake, min_throttle=-0.015)
+            else:
+                self._publish_cmd(0.0, 0.0)
+                self.done = True
             return
-        if now - self.last_check_time > 2.5:
+
+        if not self.path_loaded:
+            if (now - self.node_start_time) >= 0.6:
+                self._load_fallback_csv()
+            else:
+                return
+
+        if self.x is None or self.yaw is None:
+            return
+
+        if self.start_x is None:
+            dists = np.hypot(self.waypoints[:, 0] - self.x, self.waypoints[:, 1] - self.y)
+            if float(np.min(dists)) < 2.5:
+                self.start_x = self.x
+                self.start_y = self.y
+                self.last_check_pos = (self.x, self.y)
+                self.last_check_time = now
+                self.lap_start_time = now
+            else:
+                return
+
+        if not self.direction_checked or self.wp_idx is None:
+            self._init_path_index(self.x, self.y, self.yaw)
+
+        # Stuck detection & safe auto-reverse
+        if now < self.reverse_until:
+            if self.front_min > 0.45:
+                self.reverse_until = 0.0
+                self.x_pred, self.y_pred = self.x, self.y
+            else:
+                self._publish_cmd(self.reverse_steer, -0.10, min_throttle=-0.15)
+                self.last_check_time = now
+                self.last_check_pos = (self.x, self.y)
+                return
+        if self.front_min < 0.18:
+            self.reverse_steer = -0.6 if self.left_min > self.right_min else 0.6
+            self.reverse_until = now + 0.55
+            self.last_check_time = self.reverse_until
+            self.last_check_pos = (self.x, self.y)
+            self._publish_cmd(self.reverse_steer, -0.10, min_throttle=-0.15)
+            return
+        if self.last_check_pos is not None and (now - self.last_check_time) > 5.0:
             moved = math.hypot(self.x - self.last_check_pos[0], self.y - self.last_check_pos[1])
             self.last_check_time = now
             self.last_check_pos = (self.x, self.y)
-            if moved < 0.15 or self.front_min < 0.20:
-                self.reverse_steer = -0.5 if self.left_min > self.right_min else 0.5
-                self.reverse_until = now + 1.2
-                self._publish_cmd(self.reverse_steer, -0.35)
+            if moved < 0.15:
+                self.reverse_steer = -0.6 if self.left_min > self.right_min else 0.6
+                self.reverse_until = now + 0.55
+                self.last_check_time = self.reverse_until
+                self._publish_cmd(self.reverse_steer, -0.10, min_throttle=-0.15)
                 return
 
-        # Adaptive Pure Pursuit
-        lookahead = self.lookahead_min + self.lookahead_gain * abs(self.speed)
-        target = self._find_lookahead_point(lookahead)
+        # Kinematic dead-reckoning & 50 Hz velocity prediction between IPS updates
+        dt = max(now - self.prev_time, 1e-3)
+        self.prev_time = now
+        if self.yaw_pred is None:
+            self.yaw_pred = self.yaw
+        if self.last_ips_time is not None and (now - self.last_ips_time) < 0.5:
+            if (now - self.last_ips_time) > 0.005:
+                acc_pred = (
+                    75.0 * self.last_throttle_cmd
+                    - 1.4 * self.speed_pred
+                    - (0.6 * abs(self.last_steer_cmd) if self.speed_pred > 0.05 else 0.0)
+                )
+                self.speed_pred = float(np.clip(self.speed_pred + acc_pred * dt, 0.0, 2.0))
+            omega_kin = (self.speed_pred / self.wheelbase) * math.tan(self.last_steer_cmd * self.max_steer)
+            new_yaw = self.yaw_pred + omega_kin * dt
+            diff = math.atan2(math.sin(new_yaw - self.yaw), math.cos(new_yaw - self.yaw))
+            if abs(diff) <= 0.35:
+                self.yaw_pred = new_yaw
+            self.x_pred += self.speed_pred * math.cos(self.yaw_pred) * dt
+            self.y_pred += self.speed_pred * math.sin(self.yaw_pred) * dt
+        px, py, pyaw = self.x_pred, self.y_pred, self.yaw_pred
 
-        dx = target[0] - self.x
-        dy = target[1] - self.y
-        local_x = math.cos(-self.yaw) * dx - math.sin(-self.yaw) * dy
-        local_y = math.sin(-self.yaw) * dx + math.cos(-self.yaw) * dy
+        # Advance progress index (forward only) + lap detection via final->first index wrap
+        self._advance_index(px, py)
+        if self.stopping_until is not None or self.done:
+            self._publish_cmd(0.0, 0.0)
+            return
+
+        # Adaptive Pure Pursuit using speed-mapped look-ahead clipped to [lookahead_min, lookahead_max]
+        speed_span = max(self.base_speed - self.min_speed, 0.1)
+        speed_frac = float(np.clip((abs(self.speed_pred) - self.min_speed) / speed_span, 0.0, 1.0))
+        lookahead = self.lookahead_min + speed_frac * (self.lookahead_max - self.lookahead_min)
+        target = self._find_lookahead_point(px, py, lookahead)
+
+        dx = target[0] - px
+        dy = target[1] - py
+        local_x = math.cos(-pyaw) * dx - math.sin(-pyaw) * dy
+        local_y = math.sin(-pyaw) * dx + math.cos(-pyaw) * dy
 
         ld_sq = max(local_x * local_x + local_y * local_y, 1e-4)
         curvature = 2.0 * local_y / ld_sq
         steer_angle = math.atan(self.wheelbase * curvature)
         steer_norm = steer_angle / self.max_steer
 
-        # Pure path following (no LiDAR repulsion pushing off the planned centerline)
-        # Curvature-aware target speed
-        target_speed = max(
-            self.min_speed,
-            self.base_speed / (1.0 + 1.5 * abs(curvature))
-        )
+        # Gentle LiDAR wall-clearance guard so sensor lag never clips a wall
+        if self.left_min < 0.28:
+            steer_norm -= 0.45 * (0.28 - self.left_min) / 0.28
+        if self.right_min < 0.28:
+            steer_norm += 0.45 * (0.28 - self.right_min) / 0.28
 
-        # PID speed control
-        dt = max(now - self.prev_time, 1e-3)
-        self.prev_time = now
+        # Curvature-preview and front-clearance-aware target speed
+        preview_curv = self._preview_curvature()
+        eff_curv = max(abs(curvature), preview_curv)
+        target_speed = float(np.clip(
+            self.base_speed / (1.0 + 1.15 * eff_curv),
+            self.min_speed, self.base_speed
+        ))
+        if self.front_min < 0.65:
+            target_speed = min(target_speed, max(0.30, 1.0 * (self.front_min - 0.20)))
 
-        err = target_speed - self.speed
-        self.integral_err = np.clip(self.integral_err + err * dt, -2.0, 2.0)
+        # PI speed control (m/s -> normalized throttle) calibrated to K_a ~ 81 m/s^2
+        err = target_speed - self.speed_pred
+        self.integral_err = float(np.clip(self.integral_err + err * dt, -1.5, 1.5))
         deriv = (err - self.prev_err) / dt
         self.prev_err = err
 
-        ff = 0.16 * target_speed
+        ff = self.ff_gain * target_speed
         throttle = ff + self.kp * err + self.ki * self.integral_err + self.kd * deriv
+        min_throttle = -0.012 if (self.speed_pred > target_speed + 0.06 and self.speed > 0.40) else 0.0
+        eff_max_throttle = 0.042 if abs(self.speed) < 0.08 else self.max_throttle
 
-        self._publish_cmd(steer_norm, throttle)
+        self._publish_cmd(steer_norm, throttle, min_throttle=min_throttle, max_throttle=eff_max_throttle)
 
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else 'stability'
-    laps = int(sys.argv[2]) if len(sys.argv) > 2 else (10 if mode == 'stability' else 3)
+    laps = int(sys.argv[2]) if len(sys.argv) > 2 else (1 if mode == 'stability' else 3)
     rclpy.init()
     node = RahmanLapController(mode=mode, target_laps=laps)
     try:
         while rclpy.ok() and not node.done:
             rclpy.spin_once(node, timeout_sec=0.05)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
+    except Exception:
+        if rclpy.ok():
+            raise
     finally:
-        node._publish_cmd(0.0, 0.0)
+        if rclpy.ok():
+            node._publish_cmd(0.0, 0.0)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
