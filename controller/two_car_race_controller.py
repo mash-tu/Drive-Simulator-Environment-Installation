@@ -626,8 +626,10 @@ class RaceNode(Node):
         self.log['race']['close_contact_events'] = self.contact_events
         self.log['total_overtakes'] = len(self.log['overtakes'])
         os.makedirs(os.path.dirname(self.out_json), exist_ok=True)
-        with open(self.out_json, 'w') as f:
+        tmp = self.out_json + '.tmp'
+        with open(tmp, 'w') as f:
             json.dump(self.log, f, indent=2)
+        os.replace(tmp, self.out_json)
 
     def _finish(self):
         if self.phase == 'DONE':

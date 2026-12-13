@@ -26,6 +26,7 @@ pkill -9 -f "[a]utodrive_incoming_bridge" 2>/dev/null
 pkill -9 -f "[a]utodrive_outgoing_bridge" 2>/dev/null
 pkill -9 -f "[t]wo_car_bridge.py" 2>/dev/null
 pkill -9 -f "[t]wo_car_race_controller.py" 2>/dev/null
+pkill -9 -f "[r]ace_hud.py" 2>/dev/null
 sleep 1
 
 PIDS=()
