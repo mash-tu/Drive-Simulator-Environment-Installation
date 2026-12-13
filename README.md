@@ -124,21 +124,19 @@ final_project/
 
 ## 6. How to Run
 
-Open a terminal (`Ctrl + Alt + T`) and copy-paste any command below:
+Open a terminal (`Ctrl + Alt + T`) and copy-paste the command you want to run:
 
+**Test 1 — Single car, 10 collision-free laps (`stability` profile):**
 ```bash
-# Test 1: Single car — 10 collision-free laps (stability profile)
 runtrack1
 ```
 
+**Test 2 — Single car, Fastest lap (`fast` profile):**
 ```bash
-# Test 2: Single car — Fastest lap (fast profile)
 runtrack1 fast
 ```
 
+**Bonus — 1-car 10 solo laps followed by 2-car 10-lap overtaking race (inside one simulator):**
 ```bash
-# Bonus: 1-car 10 solo laps -> 2-car 10-lap overtaking race (one simulator)
 runtrack1_race
 ```
-
-*(From inside the repository folder, you can also run `./scripts/runtrack1.sh`, `./scripts/runtrack1.sh fast`, or `./scripts/runtrack1_race.sh 10 10`.)*
