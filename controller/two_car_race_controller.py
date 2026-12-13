@@ -449,6 +449,8 @@ class RaceNode(Node):
             if el > 5.0:
                 c1.reset_run()
                 c2.reset_run()
+                c1.lat_offset = 0.30
+                c2.lat_offset = -0.30
                 self.phase = 'RACE'
                 self.phase_t0 = now
                 self.log['race']['start_unix'] = time.time()
