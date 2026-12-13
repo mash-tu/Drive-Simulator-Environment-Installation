@@ -32,10 +32,16 @@ BAG_PID=$!
 python3 "$PROJECT_DIR/scripts/path_player.py" &
 PLAYER_PID=$!
 
-trap "kill $PLAYER_PID $BAG_PID 2>/dev/null || true" EXIT
+SUMMARY_FILE="$PROJECT_DIR/docs/single_car_summary.json"
+rm -f "$SUMMARY_FILE"
+pkill -9 -f "[s]ingle_car_hud.py" 2>/dev/null || true
+python3 "$PROJECT_DIR/scripts/single_car_hud.py" "$SUMMARY_FILE" "$BAG_DIR" "$MODE" "$LAPS" > /tmp/single_car_hud.log 2>&1 &
+HUD_PID=$!
+
+trap "kill $HUD_PID $PLAYER_PID $BAG_PID 2>/dev/null || true" EXIT
 
 sleep 1
 python3 "$PROJECT_DIR/controller/rahman_lap_controller.py" "$MODE" "$LAPS"
 
-kill $PLAYER_PID $BAG_PID 2>/dev/null || true
+kill $HUD_PID $PLAYER_PID $BAG_PID 2>/dev/null || true
 echo "Done! Rosbag saved at $BAG_DIR"

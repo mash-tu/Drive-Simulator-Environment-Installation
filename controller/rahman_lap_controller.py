@@ -15,6 +15,7 @@ Supports two profiles:
 """
 
 import csv
+import json
 import math
 import os
 import sys
@@ -53,6 +54,8 @@ class RahmanLapController(Node):
         self.stopping_until = None
 
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.base_dir = base_dir
+        self.summary_path = os.path.join(base_dir, 'docs', 'single_car_summary.json')
         self.fallback_wp_file = os.path.join(base_dir, 'waypoints', 'smoothed_path.csv')
 
         self.waypoints = None
@@ -322,6 +325,18 @@ class RahmanLapController(Node):
         self.lap_count += 1
         self.lap_times.append(lap_time)
         best = min(self.lap_times)
+        try:
+            tmp = self.summary_path + '.tmp'
+            with open(tmp, 'w') as f:
+                json.dump({
+                    'mode': self.mode,
+                    'target_laps': self.target_laps,
+                    'lap_times': [round(t, 3) for t in self.lap_times],
+                    'fastest_lap': round(best, 3),
+                }, f, indent=2)
+            os.replace(tmp, self.summary_path)
+        except Exception:
+            pass
         self.get_logger().info(
             f'LAP {self.target_laps}/{self.lap_count} COMPLETED | '
             f'Time: {lap_time:.3f} s | Best: {best:.3f} s'
