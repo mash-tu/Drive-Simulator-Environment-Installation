@@ -401,10 +401,16 @@ class RaceNode(Node):
 
         if self.phase == 'WAIT':
             if c1.ready() and c2.ready():
-                self.log['solo']['start_unix'] = time.time()
-                self.phase = 'SOLO'
-                c1.reset_run()
-                self.get_logger().info('=== PHASE 1: SOLO — Car 1 driving alone ===')
+                if self.solo_laps <= 0:
+                    self.phase = 'GRID'
+                    self.phase_t0 = now
+                    self.log['events'].append({'t_unix': time.time(), 'event': 'grid_placement_start'})
+                    self.get_logger().info('=== GRID — placing both cars side by side ===')
+                else:
+                    self.log['solo']['start_unix'] = time.time()
+                    self.phase = 'SOLO'
+                    c1.reset_run()
+                    self.get_logger().info('=== PHASE 1: SOLO — Car 1 driving alone ===')
             return
 
         if self.phase == 'SOLO':

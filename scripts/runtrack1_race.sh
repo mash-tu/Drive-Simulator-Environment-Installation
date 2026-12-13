@@ -9,7 +9,7 @@
 #   runtrack1_race            -> 10 solo laps, then 10 race laps
 #   runtrack1_race 1 3        -> quick test: 1 solo lap, 3 race laps
 
-SOLO=${1:-10}
+SOLO=${1:-0}
 RACE=${2:-10}
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -25,6 +25,7 @@ pkill -x "Track1_TwoCar_Sim.x86_64" 2>/dev/null
 pkill -9 -f "[a]utodrive_incoming_bridge" 2>/dev/null
 pkill -9 -f "[a]utodrive_outgoing_bridge" 2>/dev/null
 pkill -9 -f "[t]wo_car_bridge.py" 2>/dev/null
+pkill -9 -f "[t]wo_car_race_controller.py" 2>/dev/null
 sleep 1
 
 PIDS=()

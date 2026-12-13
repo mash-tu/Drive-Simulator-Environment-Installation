@@ -101,7 +101,8 @@ final_project/
 
 ### Bonus — One-Simulator Two-Car Race & Collision-Free Overtaking (10 Solo + 10 Race Laps)
 - **Code:** [`bridge/two_car_bridge.py`](bridge/two_car_bridge.py), [`controller/two_car_race_controller.py`](controller/two_car_race_controller.py), [`scripts/runtrack1_race.sh`](scripts/runtrack1_race.sh)
-- **Video:** [`videos/two_car_overtaking_10laps.webm`](videos/two_car_overtaking_10laps.webm)
+- **Live Screen Video (Simulator + Terminal):** [`videos/two_car_10laps_live_screen.webm`](videos/two_car_10laps_live_screen.webm)
+- **Telemetry Replay Video:** [`videos/two_car_overtaking_10laps.webm`](videos/two_car_overtaking_10laps.webm)
 - **Summary Data:** [`docs/two_car_race_summary.json`](docs/two_car_race_summary.json)
 - **Rosbag:** `rosbags/two_car_race_20261213_211836`
 - **Phase 1 (Solo, 10 laps):** Car 1 completed 10 laps alone (Fastest: **`35.080 s`**).
