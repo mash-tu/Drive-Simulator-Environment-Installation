@@ -42,19 +42,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import two_car_common as common  # noqa: E402
 
 PROFILES = {
-    'stability': dict(base=2.3, vmin=1.3, la_min=0.90, la_max=1.50, max_thr=0.105, ff=0.022, kp=0.032, ki=0.010),
-    'fast': dict(base=3.1, vmin=1.6, la_min=1.05, la_max=1.75, max_thr=0.145, ff=0.024, kp=0.036, ki=0.011),
+    'stability': dict(base=2.10, vmin=1.20, la_min=0.88, la_max=1.45, max_thr=0.095, ff=0.022, kp=0.032, ki=0.010),
+    'fast': dict(base=3.35, vmin=1.65, la_min=1.05, la_max=1.75, max_thr=0.150, ff=0.024, kp=0.037, ki=0.011),
 }
 
 WHEELBASE = 0.324
 MAX_STEER = 0.5236
 SEARCH_WINDOW = 40
 
-WALL_MARGIN = 0.28      # keep car center at least this far from a wall while offset [m]
-SEPARATION = 0.65       # required lateral separation between car centers while side by side [m]
+WALL_MARGIN = 0.26      # keep car center at least this far from a wall while offset [m]
+SEPARATION = 0.54       # required lateral separation between car centers while side by side [m]
 MAX_PASS_OFFSET = 0.42  # max lateral offset of the passing car [m]
 INTERACT_RANGE = 5.5    # along-track distance at which cars start coordinating [m]
-OFFSET_RATE = 1.0       # lateral offset slew rate [m/s]
+OFFSET_RATE = 1.1       # lateral offset slew rate [m/s]
 
 
 def quat_to_yaw(x, y, z, w):
@@ -563,8 +563,8 @@ class RaceNode(Node):
             fwd = np.array([math.cos(rear.yaw), math.sin(rear.yaw)])
             left = np.array([-fwd[1], fwd[0]])
             lon, lat = float(d @ fwd), float(d @ left)
-            if 0.0 < lon < 1.35 and abs(lat) < 0.55:
-                caps[rear.car_id] = min(caps[rear.car_id], max(0.85, abs(front.speed) * 0.85))
+            if 0.0 < lon < 0.95 and abs(lat) < 0.38:
+                caps[rear.car_id] = min(caps[rear.car_id], max(0.85, abs(front.speed) * 0.88))
 
             # track the passing window for min clearance
             if self.pass_min_dist is None or dist < self.pass_min_dist:
