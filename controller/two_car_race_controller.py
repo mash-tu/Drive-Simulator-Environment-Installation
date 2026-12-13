@@ -413,7 +413,7 @@ class RaceNode(Node):
                 if lt is not None:
                     best = min(c1.lap_times)
                     self.get_logger().info(
-                        f'[SOLO Car 1] LAP {c1.lap_count}/{self.solo_laps} | Time: {lt:.3f} s | Best: {best:.3f} s')
+                        f'[SOLO Car 1] LAP {self.solo_laps}/{c1.lap_count} | Time: {lt:.3f} s | Best: {best:.3f} s')
                     if c1.lap_count >= self.solo_laps:
                         c1.finished = True
                         self.log['solo']['lap_times'] = [round(t, 3) for t in c1.lap_times]
@@ -481,7 +481,7 @@ class RaceNode(Node):
             if lt is not None and not c.finished:
                 best = min(c.lap_times)
                 self.get_logger().info(
-                    f'[RACE Car {k}] LAP {c.lap_count}/{self.race_laps} | Time: {lt:.3f} s | Best: {best:.3f} s')
+                    f'[RACE Car {k}] LAP {self.race_laps}/{c.lap_count} | Time: {lt:.3f} s | Best: {best:.3f} s')
                 if c.lap_count >= self.race_laps:
                     c.finished = True
                     c.finish_time = time.time()

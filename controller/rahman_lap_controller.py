@@ -323,7 +323,7 @@ class RahmanLapController(Node):
         self.lap_times.append(lap_time)
         best = min(self.lap_times)
         self.get_logger().info(
-            f'LAP {self.lap_count}/{self.target_laps} COMPLETED | '
+            f'LAP {self.target_laps}/{self.lap_count} COMPLETED | '
             f'Time: {lap_time:.3f} s | Best: {best:.3f} s'
         )
         if self.lap_count >= self.target_laps:
