@@ -40,8 +40,8 @@ for k in range(1, NUM_CARS + 1):
     state[k] = {
         'throttle': 0.0,
         'steering': 0.0,
-        'cosim': 1 if k == 2 else 0,
-        'pose': common.grid_pose(k, parked=(k == 2)),
+        'cosim': 1,
+        'pose': common.grid_pose(k, parked=False),
     }
 
 bridge_node = None

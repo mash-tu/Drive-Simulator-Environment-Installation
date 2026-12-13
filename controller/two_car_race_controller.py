@@ -42,19 +42,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import two_car_common as common  # noqa: E402
 
 PROFILES = {
-    'stability': dict(base=2.6, vmin=1.4, la_min=0.90, la_max=1.55, max_thr=0.110, ff=0.022, kp=0.032, ki=0.010),
-    'fast': dict(base=3.6, vmin=1.7, la_min=1.05, la_max=1.85, max_thr=0.160, ff=0.024, kp=0.038, ki=0.012),
+    'stability': dict(base=2.3, vmin=1.3, la_min=0.90, la_max=1.50, max_thr=0.105, ff=0.022, kp=0.032, ki=0.010),
+    'fast': dict(base=3.1, vmin=1.6, la_min=1.05, la_max=1.75, max_thr=0.145, ff=0.024, kp=0.036, ki=0.011),
 }
 
 WHEELBASE = 0.324
 MAX_STEER = 0.5236
 SEARCH_WINDOW = 40
 
-WALL_MARGIN = 0.30      # keep car center at least this far from a wall while offset [m]
-SEPARATION = 0.50       # required lateral separation between car centers while side by side [m]
-MAX_PASS_OFFSET = 0.34  # max lateral offset of the passing car [m]
-INTERACT_RANGE = 4.5    # along-track distance at which cars start coordinating [m]
-OFFSET_RATE = 0.8       # lateral offset slew rate [m/s]
+WALL_MARGIN = 0.28      # keep car center at least this far from a wall while offset [m]
+SEPARATION = 0.65       # required lateral separation between car centers while side by side [m]
+MAX_PASS_OFFSET = 0.42  # max lateral offset of the passing car [m]
+INTERACT_RANGE = 5.5    # along-track distance at which cars start coordinating [m]
+OFFSET_RATE = 1.0       # lateral offset slew rate [m/s]
 
 
 def quat_to_yaw(x, y, z, w):
@@ -299,14 +299,15 @@ class Agent:
         eff = max(abs(curv), self.preview_curvature())
         cap = min(prof['base'], speed_cap)
         tspeed = float(np.clip(cap / (1.0 + 0.85 * eff), min(prof['vmin'], cap), cap))
-        if self.front_min < 0.65:
-            tspeed = min(tspeed, max(0.30, 1.0 * (self.front_min - 0.20)))
+        if self.front_min < 0.55:
+            tspeed = min(tspeed, max(0.55, 1.0 * (self.front_min - 0.12)))
 
         err = tspeed - self.speed_pred
         self.integral_err = float(np.clip(self.integral_err + err * dt, -1.5, 1.5))
         thr = prof['ff'] * tspeed + prof['kp'] * err + prof['ki'] * self.integral_err
-        min_thr = -0.012 if (self.speed_pred > tspeed + 0.06 and self.speed > 0.40) else 0.0
-        max_thr = 0.042 if abs(self.speed) < 0.08 else prof['max_thr']
+        min_thr = -0.012 if (self.speed_pred > tspeed + 0.08 and self.speed > 0.50) else 0.0
+        # Ensure enough launch torque so neither car ever stalls at low speed
+        max_thr = 0.085 if abs(self.speed) < 0.25 else prof['max_thr']
         self.publish_cmd(steer, thr, min_t=min_thr, max_t=max_thr)
         return lap_time
 
@@ -562,8 +563,8 @@ class RaceNode(Node):
             fwd = np.array([math.cos(rear.yaw), math.sin(rear.yaw)])
             left = np.array([-fwd[1], fwd[0]])
             lon, lat = float(d @ fwd), float(d @ left)
-            if 0.0 < lon < 1.0 and abs(lat) < 0.40:
-                caps[rear.car_id] = min(caps[rear.car_id], max(0.8, abs(front.speed) * 0.92))
+            if 0.0 < lon < 1.35 and abs(lat) < 0.55:
+                caps[rear.car_id] = min(caps[rear.car_id], max(0.85, abs(front.speed) * 0.85))
 
             # track the passing window for min clearance
             if self.pass_min_dist is None or dist < self.pass_min_dist:
