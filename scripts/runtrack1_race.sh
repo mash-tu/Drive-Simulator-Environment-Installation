@@ -49,6 +49,7 @@ sleep 3
 PIDS+=($!)
 sleep 6
 
+# 3. Record rosbag for both cars
 ros2 bag record -o "$BAG_DIR" \
     /autodrive/f1tenth_1/ips /autodrive/f1tenth_1/imu \
     /autodrive/f1tenth_1/steering_command /autodrive/f1tenth_1/throttle_command \
@@ -56,6 +57,10 @@ ros2 bag record -o "$BAG_DIR" \
     /autodrive/f1tenth_2/steering_command /autodrive/f1tenth_2/throttle_command &
 PIDS+=($!)
 sleep 1
+
+# 4. Launch Always-on-Top Live HUD Popup (Font Size 10)
+python3 "$PROJECT_DIR/scripts/race_hud.py" "$SUMMARY" "$BAG_DIR" > /tmp/race_hud.log 2>&1 &
+PIDS+=($!)
 
 python3 "$PROJECT_DIR/controller/two_car_race_controller.py" --solo-laps "$SOLO" --race-laps "$RACE" --out "$SUMMARY"
 echo "Done! Rosbag: $BAG_DIR | Summary: $SUMMARY"
