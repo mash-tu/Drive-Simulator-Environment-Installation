@@ -80,7 +80,7 @@ final_project/
 ## 5. Official Test Results & Videos
 
 ### Test 1 — 10 Laps Without Collision (`stability` profile)
-- **Video:** [`videos/test1_10_laps_stability.mp4`](videos/test1_10_laps_stability.mp4)
+- **Video:** [`videos/test1_10_laps_stability.webm`](videos/test1_10_laps_stability.webm) (Ubuntu/Web) | [`videos/test1_10_laps_stability.mp4`](videos/test1_10_laps_stability.mp4) (Windows/Mac)
 - **Rosbag:** `rosbags/stability_20261213_190322`
 - **Collisions:** **0** (all 10 laps completed cleanly within `0.340 s` spread)
 - **Fastest Lap (Test 1):** **`42.580 s`** (Lap 1)
@@ -90,7 +90,7 @@ final_project/
 | **Time (s)** | **42.580** | 42.920 | 42.880 | 42.760 | 42.820 | 42.760 | 42.600 | 42.640 | 42.600 | 42.820 |
 
 ### Test 2 — Fastest Lap (`fast` profile)
-- **Video:** [`videos/test2_fastest_lap.mp4`](videos/test2_fastest_lap.mp4)
+- **Video:** [`videos/test2_fastest_lap.webm`](videos/test2_fastest_lap.webm) (Ubuntu/Web) | [`videos/test2_fastest_lap.mp4`](videos/test2_fastest_lap.mp4) (Windows/Mac)
 - **Rosbag:** `rosbags/fast_20261213_185711`
 - **Collisions:** **0**
 - **Fastest Lap (Test 2):** **`32.120 s`** (Lap 1)
