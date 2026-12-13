@@ -124,23 +124,21 @@ final_project/
 
 ## 6. How to Run
 
-### One-Command Launcher (`scripts/runtrack1.sh`)
-Automatically starts the ROS 2 bridge, launches `Track1_Sim`, and runs the controller + rosbag recording:
+Open a terminal (`Ctrl + Alt + T`) and copy-paste any command below:
 
 ```bash
-chmod +x scripts/runtrack1.sh scripts/run_tests_and_record.sh
-
-# Test 2: Fastest lap (fast profile, 3 laps)
-./scripts/runtrack1.sh fast 3
-# (or from any folder: runtrack1)
-
-# Test 1: 10 collision-free laps (stability profile)
-./scripts/runtrack1.sh stability 10
-# (or from any folder: runtrack1 stability 10)
+# Test 1: Single car — 10 collision-free laps (stability profile)
+runtrack1
 ```
 
-### Controller Only (if Bridge & Simulator are already running)
 ```bash
-./scripts/run_tests_and_record.sh stability 10
-./scripts/run_tests_and_record.sh fast 3
+# Test 2: Single car — Fastest lap (fast profile)
+runtrack1 fast
 ```
+
+```bash
+# Bonus: 1-car 10 solo laps -> 2-car 10-lap overtaking race (one simulator)
+runtrack1_race
+```
+
+*(From inside the repository folder, you can also run `./scripts/runtrack1.sh`, `./scripts/runtrack1.sh fast`, or `./scripts/runtrack1_race.sh 10 10`.)*
