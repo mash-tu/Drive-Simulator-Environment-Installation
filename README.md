@@ -25,7 +25,7 @@ final_project/
 
 ---
 
-## 1. Mapping (10 pts)
+## 1. Mapping
 
 - **Code:** [`mapping/mapping.launch.py`](mapping/mapping.launch.py), [`mapping/slam_toolbox_params.yaml`](mapping/slam_toolbox_params.yaml), [`mapping/tf_bridge.py`](mapping/tf_bridge.py), [`maps/rasterize_track1_fbx.py`](maps/rasterize_track1_fbx.py)
 - **Outputs:** [`maps/Track1_Map.pgm`](maps/Track1_Map.pgm) / [`.yaml`](maps/Track1_Map.yaml) (SLAM) and [`maps/Track1_Exact.pgm`](maps/Track1_Exact.pgm) / [`.yaml`](maps/Track1_Exact.yaml) (exact wall rasterization at `0.05 m/pixel`).
@@ -35,7 +35,7 @@ final_project/
 
 ---
 
-## 2. Global Path Planning — Dijkstra (10 pts)
+## 2. Global Path Planning — Dijkstra
 
 - **Code:** [`path_planning/dijkstra_planner.py`](path_planning/dijkstra_planner.py)
 - **Output:** [`waypoints/raw_path.csv`](waypoints/raw_path.csv)
@@ -46,7 +46,7 @@ final_project/
 
 ---
 
-## 3. Path Smoothing — PCHIP (10 pts)
+## 3. Path Smoothing — PCHIP
 
 - **Code:** [`path_smoothing/pchip_smoother.py`](path_smoothing/pchip_smoother.py)
 - **Output:** [`waypoints/smoothed_path.csv`](waypoints/smoothed_path.csv) (399 unique closed-loop waypoints, `0.116 m` average spacing)
@@ -59,7 +59,7 @@ final_project/
 
 ---
 
-## 4. Individual Trajectory Tracking Controller — Pure Pursuit + PID (10 pts)
+## 4. Individual Trajectory Tracking Controller — Pure Pursuit + PID
 
 - **Code:** [`controller/rahman_lap_controller.py`](controller/rahman_lap_controller.py), [`scripts/path_player.py`](scripts/path_player.py)
 - **Explanation:**
