@@ -58,7 +58,8 @@ ros2 bag record -o "$BAG_DIR" \
 PIDS+=($!)
 sleep 1
 
-# 4. Launch Always-on-Top Live HUD Popup (Font Size 10)
+# 4. Reset previous summary & launch Always-on-Top Live HUD Popup (Font Size 10)
+rm -f "$SUMMARY"
 python3 "$PROJECT_DIR/scripts/race_hud.py" "$SUMMARY" "$BAG_DIR" > /tmp/race_hud.log 2>&1 &
 PIDS+=($!)
 

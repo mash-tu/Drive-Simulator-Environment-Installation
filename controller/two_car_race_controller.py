@@ -481,7 +481,8 @@ class RaceNode(Node):
         self._coordinate(att)
 
         for k, c in self.cars.items():
-            if c.finished and self._both_finished():
+            if c.finished:
+                c.brake_stop()
                 continue
             prof = 'fast' if (k == att and not c.finished) else 'stability'
             lt = c.control(prof, self.targets[k], self.caps[k], OFFSET_RATE)
@@ -492,15 +493,14 @@ class RaceNode(Node):
                 if c.lap_count >= self.race_laps:
                     c.finished = True
                     c.finish_time = time.time()
-                    self.get_logger().info(f'[RACE Car {k}] FINISHED {self.race_laps} laps — cruising until the other car finishes')
+                    c.brake_stop()
+                    self.get_logger().info(f'[RACE Car {k}] FINISHED {self.race_laps} laps — stopping now!')
+                self._save()
 
         self._track_overtakes()
 
         if self._both_finished():
-            done = True
-            for c in (c1, c2):
-                done = c.brake_stop() and done
-            if done:
+            if self.car1.stopped and self.car2.stopped:
                 self._finish()
 
         if now - self.last_status > 5.0:
