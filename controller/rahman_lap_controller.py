@@ -62,28 +62,28 @@ class RahmanLapController(Node):
         self.node_start_time = time.monotonic()
 
         if self.mode == 'fast':
-            self.base_speed = 1.05
-            self.min_speed = 0.55
-            self.lookahead_min = 0.70
-            self.lookahead_max = 1.15
-            self.max_throttle = 0.040
-            self.ff_gain = 0.010
-            self.kp = 0.020
-            self.ki = 0.006
+            self.base_speed = 3.60
+            self.min_speed = 1.70
+            self.lookahead_min = 1.05
+            self.lookahead_max = 1.85
+            self.max_throttle = 0.160
+            self.ff_gain = 0.024
+            self.kp = 0.038
+            self.ki = 0.012
             self.kd = 0.0
-        else:  # stability (first test: short look-ahead 0.55-0.88 m, speed 0.45-0.76 m/s)
-            self.base_speed = 0.76      # speed ceiling [m/s] (keeps peak <= 0.80 m/s)
-            self.min_speed = 0.45       # speed floor   [m/s]
-            self.lookahead_min = 0.55   # [m]
-            self.lookahead_max = 0.88   # [m]
-            self.max_throttle = 0.028
-            self.ff_gain = 0.009
-            self.kp = 0.018
-            self.ki = 0.006
+        else:  # stability (10-lap collision-free profile)
+            self.base_speed = 2.60      # speed ceiling [m/s]
+            self.min_speed = 1.40       # speed floor   [m/s]
+            self.lookahead_min = 0.90   # [m]
+            self.lookahead_max = 1.55   # [m]
+            self.max_throttle = 0.110
+            self.ff_gain = 0.022
+            self.kp = 0.032
+            self.ki = 0.010
             self.kd = 0.0
 
         # Forward-only index progress tracking
-        self.search_window = 28       # waypoints ahead searched each cycle (~3.2 m)
+        self.search_window = 40       # waypoints ahead searched each cycle (~4.6 m)
         self.wp_idx = None
         self.progress_since_lap = 0
 
@@ -461,7 +461,7 @@ class RahmanLapController(Node):
                     - 1.4 * self.speed_pred
                     - (0.6 * abs(self.last_steer_cmd) if self.speed_pred > 0.05 else 0.0)
                 )
-                self.speed_pred = float(np.clip(self.speed_pred + acc_pred * dt, 0.0, 2.0))
+                self.speed_pred = float(np.clip(self.speed_pred + acc_pred * dt, 0.0, 8.0))
             omega_kin = (self.speed_pred / self.wheelbase) * math.tan(self.last_steer_cmd * self.max_steer)
             new_yaw = self.yaw_pred + omega_kin * dt
             diff = math.atan2(math.sin(new_yaw - self.yaw), math.cos(new_yaw - self.yaw))
@@ -503,7 +503,7 @@ class RahmanLapController(Node):
         preview_curv = self._preview_curvature()
         eff_curv = max(abs(curvature), preview_curv)
         target_speed = float(np.clip(
-            self.base_speed / (1.0 + 1.15 * eff_curv),
+            self.base_speed / (1.0 + 0.85 * eff_curv),
             self.min_speed, self.base_speed
         ))
         if self.front_min < 0.65:
