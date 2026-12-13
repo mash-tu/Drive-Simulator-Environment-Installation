@@ -137,7 +137,7 @@ runtrack1
 runtrack1 fast
 ```
 
-**Bonus — 1-car 10 solo laps followed by 2-car 10-lap overtaking race (inside one simulator):**
+**Bonus — Two-car 10-lap overtaking race (inside one simulator):**
 ```bash
 runtrack1_race
 ```
