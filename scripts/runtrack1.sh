@@ -25,7 +25,7 @@ if ! pgrep -f "[a]utodrive_incoming_bridge" > /dev/null; then
     sleep 2
 fi
 
-if ! pgrep -f "[T]rack1_Sim.x86_64" > /dev/null; then
+if ! pgrep -x "Track1_Sim.x86_64" > /dev/null; then
     echo "Starting Track 1 Simulator..."
     "/home/rahman/Downloads/Track1_Sim/Track1_Sim.x86_64" > /tmp/track1_sim.log 2>&1 &
     sleep 5
