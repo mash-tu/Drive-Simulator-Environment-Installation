@@ -99,6 +99,27 @@ final_project/
 | :---: | :---: | :---: | :---: |
 | **Time (s)** | **32.120** | 32.400 | 32.160 |
 
+### Bonus — One-Simulator Two-Car Race & Collision-Free Overtaking (10 Solo + 10 Race Laps)
+- **Code:** [`bridge/two_car_bridge.py`](bridge/two_car_bridge.py), [`controller/two_car_race_controller.py`](controller/two_car_race_controller.py), [`scripts/runtrack1_race.sh`](scripts/runtrack1_race.sh)
+- **Video:** [`videos/two_car_overtaking_10laps.webm`](videos/two_car_overtaking_10laps.webm)
+- **Summary Data:** [`docs/two_car_race_summary.json`](docs/two_car_race_summary.json)
+- **Rosbag:** `rosbags/two_car_race_20261213_211836`
+- **Phase 1 (Solo, 10 laps):** Car 1 completed 10 laps alone (Fastest: **`35.080 s`**).
+- **Phase 2 & 3 (Two-Car Race, 10 laps each inside ONE `Track1_TwoCar_Sim`):** Car 1 (Best: **`28.240 s`**) and Car 2 (Best: **`26.100 s`**) raced 10 laps side by side with **8 clean overtakes**:
+
+| # | Lap | Overtaking Car | Overtaken Car | Overtaking Speed (`m/s`) | Overtaken Speed (`m/s`) | Min Clearance (`m`) |
+| :-: | :-: | :---: | :---: | :---: | :---: | :---: |
+| 1 | 1 | Car 2 | Car 1 | 0.76 | 0.80 | 0.27 |
+| 2 | 2 | Car 1 | Car 2 | 1.56 | 1.14 | 0.44 |
+| 3 | 3 | Car 2 | Car 1 | 1.42 | 0.97 | 0.27 |
+| 4 | 4 | Car 1 | Car 2 | 2.18 | 1.64 | 0.47 |
+| 5 | 5 | Car 2 | Car 1 | 1.37 | 0.79 | 0.26 |
+| 6 | 8 | Car 1 | Car 2 | 0.86 | 0.81 | 0.30 |
+| 7 | 9 | Car 2 | Car 1 | 1.67 | 1.02 | 0.28 |
+| 8 | 10 | Car 1 | Car 2 | 2.53 | 1.65 | 0.48 |
+
+- **Run Two-Car Demo (1 command):** `runtrack1_race` (or `./scripts/runtrack1_race.sh 10 10`)
+
 ---
 
 ## 6. How to Run
