@@ -42,19 +42,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import two_car_common as common  # noqa: E402
 
 PROFILES = {
-    'stability': dict(base=2.10, vmin=1.20, la_min=0.88, la_max=1.45, max_thr=0.095, ff=0.022, kp=0.032, ki=0.010),
-    'fast': dict(base=3.35, vmin=1.65, la_min=1.05, la_max=1.75, max_thr=0.150, ff=0.024, kp=0.037, ki=0.011),
+    'stability': dict(base=2.15, vmin=1.20, la_min=0.88, la_max=1.45, max_thr=0.095, ff=0.022, kp=0.032, ki=0.010),
+    'fast': dict(base=3.20, vmin=1.60, la_min=1.05, la_max=1.75, max_thr=0.145, ff=0.024, kp=0.036, ki=0.011),
 }
 
 WHEELBASE = 0.324
 MAX_STEER = 0.5236
 SEARCH_WINDOW = 40
 
-WALL_MARGIN = 0.26      # keep car center at least this far from a wall while offset [m]
-SEPARATION = 0.54       # required lateral separation between car centers while side by side [m]
+WALL_MARGIN = 0.28      # keep car center at least this far from a wall while offset [m]
+SEPARATION = 0.60       # required lateral separation between car centers while side by side [m]
 MAX_PASS_OFFSET = 0.42  # max lateral offset of the passing car [m]
 INTERACT_RANGE = 5.5    # along-track distance at which cars start coordinating [m]
-OFFSET_RATE = 1.1       # lateral offset slew rate [m/s]
+OFFSET_RATE = 1.0       # lateral offset slew rate [m/s]
 
 
 def quat_to_yaw(x, y, z, w):
@@ -536,8 +536,9 @@ class RaceNode(Node):
             window = int(min(70, max(24, abs(ds) + 18)))
             start = rear.wp_idx
 
-            if rear.car_id == att and not rear.finished or (rear.car_id == att):
-                # attacker behind -> attempt a pass
+            if rear.car_id == att:
+                # Only overtake on straightaways (never inside a tight corner!)
+                on_straight = (rear.preview_curvature() < 0.35 and front.preview_curvature() < 0.35)
                 best = None
                 for side in (+1.0, -1.0):
                     a_r = min(self._room(start, window, side), MAX_PASS_OFFSET)
@@ -548,7 +549,7 @@ class RaceNode(Node):
                     if best is None or score > best[0]:
                         best = (score, side, a_r, a_f, total)
                 _, side, a_r, a_f, total = best
-                if total >= SEPARATION - 1e-6:
+                if on_straight and total >= SEPARATION - 1e-6:
                     self.pass_side = side
                     t1[rear.car_id] = side * a_r
                     t1[front.car_id] = -side * a_f
@@ -556,7 +557,7 @@ class RaceNode(Node):
                     t1[rear.car_id] = 0.0
                     t1[front.car_id] = 0.0
                     if abs(gap_m) < 1.6:
-                        caps[rear.car_id] = max(0.9, abs(front.speed) * 0.95)
+                        caps[rear.car_id] = max(0.85, abs(front.speed) * 0.88)
 
             # rear-end protection (any car closing on another from behind inside the same lane)
             d = np.array([front.x - rear.x, front.y - rear.y])
