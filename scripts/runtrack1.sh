@@ -4,12 +4,13 @@
 #   ./scripts/runtrack1.sh [fast|stability] [laps]
 #   runtrack1 [fast|stability] [laps]
 # Examples:
-#   runtrack1                  -> Test 2: fast profile, 3 laps
-#   runtrack1 stability 10     -> Test 1: stability profile, 10 laps
+#   runtrack1                  -> Test 1: stability profile, 10 laps (default)
+#   runtrack1 fast 1           -> Test 2: fast profile, 1 lap
+#   runtrack1 fast 3           -> Test 2: fast profile, 3 laps
 
 set -e
-MODE=${1:-fast}
-LAPS=${2:-$([ "$MODE" = "stability" ] && echo 10 || echo 3)}
+MODE=${1:-stability}
+LAPS=${2:-$([ "$MODE" = "stability" ] && echo 10 || echo 1)}
 
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
