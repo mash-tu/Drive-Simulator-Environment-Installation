@@ -32,4 +32,14 @@ if ! pgrep -x "Track1_Sim.x86_64" > /dev/null; then
     sleep 5
 fi
 
+# Launch RViz2 Map + Dijkstra + PCHIP + Live Car Viewer alongside Simulator
+pkill -9 -f "[r]viz_map_publisher.py" 2>/dev/null || true
+pkill -x "rviz2" 2>/dev/null || true
+python3 "$PROJECT_DIR/scripts/rviz_map_publisher.py" > /tmp/rviz_map_pub.log 2>&1 &
+RVIZ_PUB_PID=$!
+sleep 1
+rviz2 -d "$PROJECT_DIR/scripts/path_view.rviz" > /tmp/rviz2.log 2>&1 &
+RVIZ_PID=$!
+trap "kill $RVIZ_PID $RVIZ_PUB_PID 2>/dev/null || true" EXIT
+
 "$PROJECT_DIR/scripts/run_tests_and_record.sh" "$MODE" "$LAPS"

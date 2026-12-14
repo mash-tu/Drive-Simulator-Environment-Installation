@@ -33,6 +33,8 @@ PIDS=()
 cleanup() {
     for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
     pkill -x "Track1_TwoCar_Sim.x86_64" 2>/dev/null
+    pkill -x "rviz2" 2>/dev/null
+    pkill -9 -f "[r]viz_map_publisher.py" 2>/dev/null
     pkill -f "[t]wo_car_bridge.py" 2>/dev/null
 }
 trap cleanup EXIT
@@ -59,9 +61,17 @@ ros2 bag record -o "$BAG_DIR" \
 PIDS+=($!)
 sleep 1
 
-# 4. Reset previous summary & launch Always-on-Top Live HUD Popup (Font Size 10)
+# 4. Reset previous summary & launch Always-on-Top Live HUD Popup (Font Size 10) + RViz2 Map Viewer
 rm -f "$SUMMARY"
 python3 "$PROJECT_DIR/scripts/race_hud.py" "$SUMMARY" "$BAG_DIR" > /tmp/race_hud.log 2>&1 &
+PIDS+=($!)
+
+pkill -9 -f "[r]viz_map_publisher.py" 2>/dev/null || true
+pkill -x "rviz2" 2>/dev/null || true
+python3 "$PROJECT_DIR/scripts/rviz_map_publisher.py" > /tmp/rviz_map_pub.log 2>&1 &
+PIDS+=($!)
+sleep 1
+rviz2 -d "$PROJECT_DIR/scripts/path_view.rviz" > /tmp/rviz2.log 2>&1 &
 PIDS+=($!)
 
 python3 "$PROJECT_DIR/controller/two_car_race_controller.py" --solo-laps "$SOLO" --race-laps "$RACE" --out "$SUMMARY"
