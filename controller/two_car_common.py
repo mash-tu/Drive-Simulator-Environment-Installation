@@ -46,15 +46,15 @@ def path_tangents_normals(pts: np.ndarray):
 
 
 def grid_pose(car_id: int, parked: bool = False, pts: np.ndarray = None):
-    """Return [x, y, z, yaw] (ROS frame) of the staggered F1 grid slot for car 1 (P1 left) / car 2 (P2 right)."""
+    """Return [x, y, z, yaw] (ROS frame) of the side-by-side grid slot for car 1 (left) / car 2 (right)."""
     if pts is None:
         pts = load_waypoints()
     n = len(pts)
-    behind = GRID_INDEX_BEHIND if car_id == 1 else (GRID_INDEX_BEHIND + 10)
-    g = (n - behind) % n
+    g = (n - GRID_INDEX_BEHIND) % n
     tang, normals = path_tangents_normals(pts)
-    side = 1.0 if car_id == 1 else -1.0
-    p = pts[g] + side * 0.25 * normals[g]
+    # Car 1 on left (+0.28m), Car 2 on right (-0.32m) -> 0.60m side-by-side separation
+    offset = 0.28 if car_id == 1 else -0.32
+    p = pts[g] + offset * normals[g]
     yaw = math.atan2(tang[g][1], tang[g][0])
     z = PARK_Z if parked else GROUND_Z
     return [float(p[0]), float(p[1]), float(z), float(yaw)]

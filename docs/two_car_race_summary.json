@@ -3,140 +3,235 @@
   "race_laps_target": 10,
   "solo": {},
   "race": {
-    "start_unix": 1797170693.7488904,
+    "start_unix": 1797258146.5715628,
     "car1_lap_times": [
-      33.94,
-      29.44,
-      36.8,
-      30.16,
-      33.78,
-      31.6,
-      33.08,
-      28.12,
-      33.86,
-      31.24
+      58.42,
+      45.02,
+      42.62,
+      75.26,
+      42.56,
+      61.66,
+      42.94,
+      47.2
     ],
     "car2_lap_times": [
-      28.8,
-      35.76,
-      31.58,
-      35.58,
-      27.22,
-      35.9,
-      26.14,
-      37.04,
-      27.48,
-      35.68
+      59.58,
+      42.88,
+      43.92,
+      73.6,
+      45.14,
+      59.52,
+      44.96,
+      46.42
     ],
-    "car1_fastest_lap": 28.12,
-    "car2_fastest_lap": 26.14,
-    "min_car_distance_m": 0.256,
-    "close_contact_events": 47,
-    "end_unix": 1797171017.448929
+    "car1_lap_stats": [
+      {
+        "lap": 1,
+        "time_s": 58.42,
+        "top_mps": 2.64,
+        "avg_mps": 1.01
+      },
+      {
+        "lap": 2,
+        "time_s": 45.02,
+        "top_mps": 1.58,
+        "avg_mps": 1.02
+      },
+      {
+        "lap": 3,
+        "time_s": 42.62,
+        "top_mps": 2.71,
+        "avg_mps": 1.07
+      },
+      {
+        "lap": 4,
+        "time_s": 75.26,
+        "top_mps": 1.94,
+        "avg_mps": 0.92
+      },
+      {
+        "lap": 5,
+        "time_s": 42.56,
+        "top_mps": 2.59,
+        "avg_mps": 1.07
+      },
+      {
+        "lap": 6,
+        "time_s": 61.66,
+        "top_mps": 1.73,
+        "avg_mps": 1.0
+      },
+      {
+        "lap": 7,
+        "time_s": 42.94,
+        "top_mps": 2.67,
+        "avg_mps": 1.06
+      },
+      {
+        "lap": 8,
+        "time_s": 47.2,
+        "top_mps": 1.58,
+        "avg_mps": 1.02
+      }
+    ],
+    "car2_lap_stats": [
+      {
+        "lap": 1,
+        "time_s": 59.58,
+        "top_mps": 1.59,
+        "avg_mps": 1.0
+      },
+      {
+        "lap": 2,
+        "time_s": 42.88,
+        "top_mps": 2.61,
+        "avg_mps": 1.07
+      },
+      {
+        "lap": 3,
+        "time_s": 43.92,
+        "top_mps": 1.62,
+        "avg_mps": 1.04
+      },
+      {
+        "lap": 4,
+        "time_s": 73.6,
+        "top_mps": 2.68,
+        "avg_mps": 0.96
+      },
+      {
+        "lap": 5,
+        "time_s": 45.14,
+        "top_mps": 1.7,
+        "avg_mps": 1.02
+      },
+      {
+        "lap": 6,
+        "time_s": 59.52,
+        "top_mps": 2.62,
+        "avg_mps": 1.02
+      },
+      {
+        "lap": 7,
+        "time_s": 44.96,
+        "top_mps": 1.56,
+        "avg_mps": 1.02
+      },
+      {
+        "lap": 8,
+        "time_s": 46.42,
+        "top_mps": 2.57,
+        "avg_mps": 1.03
+      }
+    ],
+    "car1_fastest_lap": 42.56,
+    "car2_fastest_lap": 42.88,
+    "min_car_distance_m": 0.3,
+    "close_contact_events": 16
   },
   "overtakes": [
     {
       "overtake_id": 1,
-      "t_unix": 1797170708.549244,
-      "t_race_s": 14.8,
-      "overtaking_car": "Car 2",
-      "overtaken_car": "Car 1",
+      "t_unix": 1797258205.4916897,
+      "t_race_s": 58.92,
+      "overtaking_car": "Car 1",
+      "overtaken_car": "Car 2",
       "passer_lap": 1,
       "passed_lap": 1,
-      "x": -2.73,
-      "y": -1.49,
-      "overtaking_speed_mps": 2.06,
-      "overtaken_speed_mps": 1.44,
-      "min_clearance_m": 0.46
+      "x": 4.46,
+      "y": 2.56,
+      "overtaking_speed_mps": 1.83,
+      "overtaken_speed_mps": 0.09,
+      "min_clearance_m": 0.49
     },
     {
       "overtake_id": 2,
-      "t_unix": 1797170751.9691632,
-      "t_race_s": 58.22,
-      "overtaking_car": "Car 1",
-      "overtaken_car": "Car 2",
+      "t_unix": 1797258249.2120576,
+      "t_race_s": 102.64,
+      "overtaking_car": "Car 2",
+      "overtaken_car": "Car 1",
       "passer_lap": 2,
       "passed_lap": 2,
-      "x": 1.14,
-      "y": 5.38,
-      "overtaking_speed_mps": 1.59,
-      "overtaken_speed_mps": 1.21,
-      "min_clearance_m": 0.51
+      "x": 4.4,
+      "y": 2.8,
+      "overtaking_speed_mps": 1.85,
+      "overtaken_speed_mps": 0.03,
+      "min_clearance_m": 0.46
     },
     {
       "overtake_id": 3,
-      "t_unix": 1797170780.3091218,
-      "t_race_s": 86.56,
-      "overtaking_car": "Car 2",
-      "overtaken_car": "Car 1",
+      "t_unix": 1797258292.4515994,
+      "t_race_s": 145.88,
+      "overtaking_car": "Car 1",
+      "overtaken_car": "Car 2",
       "passer_lap": 3,
       "passed_lap": 3,
-      "x": -0.96,
-      "y": 1.98,
-      "overtaking_speed_mps": 1.4,
-      "overtaken_speed_mps": 0.96,
-      "min_clearance_m": 0.26
+      "x": 4.54,
+      "y": 3.17,
+      "overtaking_speed_mps": 1.72,
+      "overtaken_speed_mps": 1.11,
+      "min_clearance_m": 0.46
     },
     {
       "overtake_id": 4,
-      "t_unix": 1797170817.9292216,
-      "t_race_s": 124.18,
-      "overtaking_car": "Car 1",
-      "overtaken_car": "Car 2",
+      "t_unix": 1797258366.9320657,
+      "t_race_s": 220.36,
+      "overtaking_car": "Car 2",
+      "overtaken_car": "Car 1",
       "passer_lap": 4,
       "passed_lap": 4,
-      "x": 1.07,
-      "y": 3.43,
-      "overtaking_speed_mps": 2.31,
-      "overtaken_speed_mps": 1.58,
-      "min_clearance_m": 0.47
+      "x": 4.39,
+      "y": 2.65,
+      "overtaking_speed_mps": 1.7,
+      "overtaken_speed_mps": 0.53,
+      "min_clearance_m": 0.3
     },
     {
       "overtake_id": 5,
-      "t_unix": 1797170838.5692134,
-      "t_race_s": 144.82,
-      "overtaking_car": "Car 2",
-      "overtaken_car": "Car 1",
+      "t_unix": 1797258410.9517405,
+      "t_race_s": 264.38,
+      "overtaking_car": "Car 1",
+      "overtaken_car": "Car 2",
       "passer_lap": 5,
       "passed_lap": 5,
-      "x": -2.66,
-      "y": -1.67,
-      "overtaking_speed_mps": 2.13,
-      "overtaken_speed_mps": 1.22,
-      "min_clearance_m": 0.36
+      "x": 4.43,
+      "y": 2.66,
+      "overtaking_speed_mps": 1.37,
+      "overtaken_speed_mps": 0.12,
+      "min_clearance_m": 0.3
     },
     {
       "overtake_id": 6,
-      "t_unix": 1797170945.189059,
-      "t_race_s": 251.44,
-      "overtaking_car": "Car 1",
-      "overtaken_car": "Car 2",
-      "passer_lap": 8,
-      "passed_lap": 8,
-      "x": 1.34,
-      "y": 6.06,
-      "overtaking_speed_mps": 1.54,
-      "overtaken_speed_mps": 1.03,
-      "min_clearance_m": 0.43
+      "t_unix": 1797258471.4316647,
+      "t_race_s": 324.86,
+      "overtaking_car": "Car 2",
+      "overtaken_car": "Car 1",
+      "passer_lap": 6,
+      "passed_lap": 6,
+      "x": 4.38,
+      "y": 2.7,
+      "overtaking_speed_mps": 1.68,
+      "overtaken_speed_mps": 0.44,
+      "min_clearance_m": 0.3
     },
     {
       "overtake_id": 7,
-      "t_unix": 1797170965.1689901,
-      "t_race_s": 271.42,
-      "overtaking_car": "Car 2",
-      "overtaken_car": "Car 1",
-      "passer_lap": 9,
-      "passed_lap": 9,
-      "x": -2.57,
-      "y": -1.77,
-      "overtaking_speed_mps": 1.72,
-      "overtaken_speed_mps": 1.1,
+      "t_unix": 1797258515.6518817,
+      "t_race_s": 369.08,
+      "overtaking_car": "Car 1",
+      "overtaken_car": "Car 2",
+      "passer_lap": 7,
+      "passed_lap": 7,
+      "x": 4.4,
+      "y": 2.39,
+      "overtaking_speed_mps": 1.32,
+      "overtaken_speed_mps": 0.57,
       "min_clearance_m": 0.3
     }
   ],
   "events": [
     {
-      "t_unix": 1797170688.7286267,
+      "t_unix": 1797258141.571239,
       "event": "grid_placement_start"
     }
   ],
