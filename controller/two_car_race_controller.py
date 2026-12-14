@@ -51,7 +51,7 @@ MAX_STEER = 0.5236
 SEARCH_WINDOW = 40
 
 WALL_MARGIN = 0.28      # keep car center at least this far from a wall while offset [m]
-SEPARATION = 0.65       # required lateral separation between car centers while side by side [m]
+SEPARATION = 0.60       # required lateral separation between car centers while side by side [m]
 MAX_PASS_OFFSET = 0.42  # max lateral offset of the passing car [m]
 INTERACT_RANGE = 5.5    # along-track distance at which cars start coordinating [m]
 OFFSET_RATE = 1.0       # lateral offset slew rate [m/s]
@@ -348,6 +348,7 @@ class RaceNode(Node):
             'solo': {}, 'race': {}, 'overtakes': [], 'events': [],
         }
         self.leader = None
+        self.att = 2
         self.pass_side = 0
         self.pass_min_dist = None
         self.race_min_dist = float('inf')
@@ -449,8 +450,8 @@ class RaceNode(Node):
             if el > 5.0:
                 c1.reset_run()
                 c2.reset_run()
-                c1.lat_offset = 0.30
-                c2.lat_offset = -0.30
+                c1.lat_offset = 0.28
+                c2.lat_offset = -0.32
                 self.phase = 'RACE'
                 self.phase_t0 = now
                 self.log['race']['start_unix'] = time.time()
@@ -466,8 +467,7 @@ class RaceNode(Node):
         unfinished = [k for k, c in self.cars.items() if not c.finished]
         if len(unfinished) == 1:
             return unfinished[0]
-        lead_laps = max(self.car1.lap_count, self.car2.lap_count)
-        return 1 if (lead_laps % 2 == 1) else 2
+        return self.att
 
     def _race_step(self):
         c1, c2 = self.car1, self.car2
@@ -484,7 +484,11 @@ class RaceNode(Node):
 
         for k, c in self.cars.items():
             if c.finished:
-                c.brake_stop()
+                # Coast 0.8s past finish line before braking so the 2nd car has room behind
+                if (time.time() - c.finish_time) < 0.8:
+                    c.control('stability', 0.30 if k == 1 else -0.30, 1.0, OFFSET_RATE)
+                else:
+                    c.brake_stop()
                 continue
             prof = 'fast' if (k == att and not c.finished) else 'stability'
             lt = c.control(prof, self.targets[k], self.caps[k], OFFSET_RATE)
@@ -528,6 +532,17 @@ class RaceNode(Node):
         if dist < 0.30:
             self.contact_events += 1
 
+        # Clean side-by-side launch for the first 2.8 s: keep cars in separate lanes
+        # and let Car 1 pull ahead slightly before the narrow wp-40 chicane.
+        if (time.monotonic() - self.phase_t0) < 2.8:
+            t1[1] = 0.28
+            t1[2] = -0.32
+            caps[1] = 2.40
+            caps[2] = 1.40
+            self.targets = t1
+            self.caps = caps
+            return
+
         if abs(gap_m) < INTERACT_RANGE:
             if ds > 0:
                 rear, front = c1, c2
@@ -559,18 +574,20 @@ class RaceNode(Node):
                     self.pass_side = side
                     t1[rear.car_id] = side * a_r
                     t1[front.car_id] = -side * a_f
+                    # Defender eases slightly so the pass completes cleanly before the next corner
+                    caps[front.car_id] = min(caps[front.car_id], 1.55)
                 else:
                     t1[rear.car_id] = 0.0
                     t1[front.car_id] = 0.0
-                    if abs(gap_m) < 1.6:
-                        caps[rear.car_id] = max(0.85, abs(front.speed) * 0.88)
+                    if abs(gap_m) < 1.8:
+                        caps[rear.car_id] = max(0.85, abs(front.speed) * 0.85)
 
             # rear-end protection (only when NOT actively passing in a separate lane)
             d = np.array([front.x - rear.x, front.y - rear.y])
             fwd = np.array([math.cos(rear.yaw), math.sin(rear.yaw)])
             left = np.array([-fwd[1], fwd[0]])
             lon, lat = float(d @ fwd), float(d @ left)
-            if not passing_now and 0.0 < lon < 1.25 and abs(lat) < 0.45:
+            if not passing_now and 0.0 < lon < 1.35 and abs(lat) < 0.45:
                 caps[rear.car_id] = min(caps[rear.car_id], max(0.80, abs(front.speed) * 0.85))
 
             # track the passing window for min clearance
@@ -590,6 +607,7 @@ class RaceNode(Node):
         if self.leader is None:
             if abs(rel) >= margin:
                 self.leader = 1 if rel > 0 else 2
+                self.att = 3 - self.leader
             return
         new_leader = None
         if self.leader == 2 and rel >= margin:
@@ -601,6 +619,8 @@ class RaceNode(Node):
         passer = self.cars[new_leader]
         passed = self.cars[3 - new_leader]
         self.leader = new_leader
+        # Now the overtaken car becomes the sticky attacker for the next pass
+        self.att = 3 - new_leader
         ev = {
             'overtake_id': len(self.log['overtakes']) + 1,
             't_unix': time.time(),
