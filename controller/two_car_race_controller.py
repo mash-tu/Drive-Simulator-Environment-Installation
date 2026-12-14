@@ -118,6 +118,8 @@ class Agent:
         self.stop_until = None
         self.stopped = False
         self.lat_offset = 0.0
+        self.reverse_until = 0.0
+        self.reverse_steer = 0.0
         self.profile = 'stability'
         self.wps = self.base_wps.copy()
         self.prev_ips = None
@@ -278,6 +280,20 @@ class Agent:
         self.profile = prof_name
         if self.wp_idx is None:
             self.init_index()
+
+        # Auto-reverse recovery if front LiDAR is ever blocked (< 0.20 m)
+        if now < self.reverse_until:
+            if self.front_min > 0.45:
+                self.reverse_until = 0.0
+                self.x_pred, self.y_pred = self.x, self.y
+            else:
+                self.publish_cmd(self.reverse_steer, -0.09, min_t=-0.12, max_t=0.0)
+                return None
+        if self.front_min < 0.20 and abs(self.speed) < 0.35:
+            self.reverse_steer = -0.6 if self.left_min > self.right_min else 0.6
+            self.reverse_until = now + 0.50
+            self.publish_cmd(self.reverse_steer, -0.09, min_t=-0.12, max_t=0.0)
+            return None
 
         dt = max(now - self.prev_time, 1e-3)
         self.prev_time = now
@@ -570,15 +586,15 @@ class RaceNode(Node):
                 rear, front = c2, c1
             else:
                 rear, front = (c1, c2) if c1.abs_progress() <= c2.abs_progress() else (c2, c1)
-            window = int(min(70, max(24, abs(ds) + 18)))
+            window = int(min(26, max(16, abs(ds) + 10)))
             start = rear.wp_idx
 
             passing_now = False
             if rear.car_id == att:
-                # Only overtake on wide straightaways (width >= 1.50m and curvature < 0.55)
+                # Only overtake on wide straightaways (immediate 2-3m ahead: width >= 1.45m, curvature < 0.65)
                 idxs_w = (start + np.arange(window)) % n
                 min_w = float(np.min(self.free_left[idxs_w] + self.free_right[idxs_w]))
-                on_straight = (min_w >= 1.50 and rear.preview_curvature() < 0.55 and front.preview_curvature() < 0.55)
+                on_straight = (min_w >= 1.45 and rear.preview_curvature() < 0.65 and front.preview_curvature() < 0.65)
                 best = None
                 for side in (+1.0, -1.0):
                     a_r = min(self._room(start, window, side), MAX_PASS_OFFSET)
@@ -607,8 +623,11 @@ class RaceNode(Node):
             fwd = np.array([math.cos(rear.yaw), math.sin(rear.yaw)])
             left = np.array([-fwd[1], fwd[0]])
             lon, lat = float(d @ fwd), float(d @ left)
-            if not passing_now and 0.0 < lon < 1.35 and abs(lat) < 0.45:
-                caps[rear.car_id] = min(caps[rear.car_id], max(0.80, abs(front.speed) * 0.85))
+            if not passing_now and 0.0 < lon < 1.65 and abs(lat) < 0.55:
+                if lon < 0.85:
+                    caps[rear.car_id] = 0.0
+                else:
+                    caps[rear.car_id] = min(caps[rear.car_id], max(0.45, abs(front.speed) * 0.72))
 
             # track the passing window for min clearance
             if self.pass_min_dist is None or dist < self.pass_min_dist:
