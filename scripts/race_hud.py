@@ -100,7 +100,7 @@ def main():
     root.title('F1TENTH Track 1 — Live Race HUD')
     root.configure(bg='#0f172a')
     root.attributes('-topmost', True)
-    root.geometry('430x310+1470+35')
+    root.geometry('520x520+1380+35')
 
     font10 = ('DejaVu Sans Mono', 10)
     font10_bold = ('DejaVu Sans Mono', 10, 'bold')
@@ -130,28 +130,38 @@ def main():
         race = summary.get('race', {})
         c1_laps = race.get('car1_lap_times', [])
         c2_laps = race.get('car2_lap_times', [])
+        c1_stats = race.get('car1_lap_stats', [])
+        c2_stats = race.get('car2_lap_stats', [])
         overtakes = summary.get('overtakes', [])
         target = summary.get('race_laps_target', 10)
 
         c1_best = f"{race['car1_fastest_lap']:.2f}s" if race.get('car1_fastest_lap') else '--'
         c2_best = f"{race['car2_fastest_lap']:.2f}s" if race.get('car2_fastest_lap') else '--'
-        c1_last = f"{c1_laps[-1]:.2f}s" if c1_laps else '--'
-        c2_last = f"{c2_laps[-1]:.2f}s" if c2_laps else '--'
 
         lines = [
             f"ROSBAG : {bag_name}",
-            f"{'METRIC':<14} {'CAR 1':>11} {'CAR 2':>11}",
-            f"{'-'*38}",
-            f"{'Lap':<14} {f'{target}/{len(c1_laps)}':>11} {f'{target}/{len(c2_laps)}':>11}",
-            f"{'Speed (m/s)':<14} {c1.speed:>11.2f} {c2.speed:>11.2f}",
-            f"{'Top Spd (m/s)':<14} {c1.top_speed:>11.2f} {c2.top_speed:>11.2f}",
-            f"{'Avg Spd (m/s)':<14} {c1.avg_speed:>11.2f} {c2.avg_speed:>11.2f}",
-            f"{'Collisions':<14} {c1.collisions:>11d} {c2.collisions:>11d}",
-            f"{'Last Lap':<14} {c1_last:>11} {c2_last:>11}",
-            f"{'Best Lap':<14} {c1_best:>11} {c2_best:>11}",
-            f"{'-'*38}",
-            f"OVERTAKES: {len(overtakes)}",
+            f"{'METRIC':<14} {'CAR 1':>13} {'CAR 2':>13}",
+            f"{'-'*44}",
+            f"{'Lap':<14} {f'{target}/{len(c1_laps)}':>13} {f'{target}/{len(c2_laps)}':>13}",
+            f"{'Speed (m/s)':<14} {c1.speed:>13.2f} {c2.speed:>13.2f}",
+            f"{'Top Spd (m/s)':<14} {c1.top_speed:>13.2f} {c2.top_speed:>13.2f}",
+            f"{'Avg Spd (m/s)':<14} {c1.avg_speed:>13.2f} {c2.avg_speed:>13.2f}",
+            f"{'Collisions':<14} {c1.collisions:>13d} {c2.collisions:>13d}",
+            f"{'Best Lap':<14} {c1_best:>13} {c2_best:>13}",
+            f"{'-'*44}",
+            f"LAP-BY-LAP (Time | Top/Avg m/s):",
         ]
+        max_l = max(len(c1_laps), len(c2_laps))
+        if max_l == 0:
+            lines.append("  (running Lap 1...)")
+        for idx in range(max_l):
+            s1_str = (f"{c1_stats[idx]['time_s']:5.1f}s {c1_stats[idx]['top_mps']:.1f}/{c1_stats[idx]['avg_mps']:.1f}"
+                      if idx < len(c1_stats) else (f"{c1_laps[idx]:5.1f}s" if idx < len(c1_laps) else "--"))
+            s2_str = (f"{c2_stats[idx]['time_s']:5.1f}s {c2_stats[idx]['top_mps']:.1f}/{c2_stats[idx]['avg_mps']:.1f}"
+                      if idx < len(c2_stats) else (f"{c2_laps[idx]:5.1f}s" if idx < len(c2_laps) else "--"))
+            lines.append(f" L{idx+1:<2d}: C1 {s1_str:<15} | C2 {s2_str}")
+        lines.append(f"{'-'*44}")
+        lines.append(f"OVERTAKES: {len(overtakes)}")
         for ov in overtakes[-3:]:
             lines.append(
                 f" #{ov['overtake_id']} L{ov['passer_lap']} {ov['overtaking_car']}>{ov['overtaken_car']} "

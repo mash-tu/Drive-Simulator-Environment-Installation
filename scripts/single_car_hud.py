@@ -88,7 +88,7 @@ def main():
     root.title('F1TENTH Track 1 — Live HUD')
     root.configure(bg='#0f172a')
     root.attributes('-topmost', True)
-    root.geometry('370x250+1530+35')
+    root.geometry('400x430+1500+35')
 
     font10 = ('DejaVu Sans Mono', 10)
     font10_bold = ('DejaVu Sans Mono', 10, 'bold')
@@ -130,7 +130,13 @@ def main():
             f"Collisions   : {node.collisions}",
             f"Last Lap     : {last_lt}",
             f"Best Lap     : {best}",
+            f"{'-'*34}",
+            f"COMPLETED LAPS:",
         ]
+        if not laps:
+            lines.append("  (running Lap 1...)")
+        for i, lt in enumerate(laps, 1):
+            lines.append(f"  Lap {i:2d} : {lt:6.3f} s")
         body.config(text='\n'.join(lines))
         root.after(200, refresh)
 

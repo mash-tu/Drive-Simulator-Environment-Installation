@@ -104,6 +104,10 @@ class Agent:
         self.lap_count = 0
         self.lap_start_time = None
         self.lap_times = []
+        self.lap_stats = []
+        self._cur_lap_top = 0.0
+        self._cur_lap_sum = 0.0
+        self._cur_lap_cnt = 0
         self.integral_err = 0.0
         self.prev_err = 0.0
         self.last_steer_cmd = 0.0
@@ -141,6 +145,12 @@ class Agent:
                     v = -v
                 self.speed = 0.80 * v + 0.20 * self.speed
                 self.speed_pred = self.speed
+                av = abs(self.speed)
+                if av > self._cur_lap_top:
+                    self._cur_lap_top = av
+                if av > 0.10:
+                    self._cur_lap_sum += av
+                    self._cur_lap_cnt += 1
                 self.prev_ips = (msg.x, msg.y, now)
         self.x, self.y = msg.x, msg.y
         self.x_pred, self.y_pred = msg.x, msg.y
@@ -216,6 +226,16 @@ class Agent:
             self.progress_since_lap = 0
             self.lap_count += 1
             self.lap_times.append(lt)
+            avg_l = (self._cur_lap_sum / self._cur_lap_cnt) if self._cur_lap_cnt > 0 else 0.0
+            self.lap_stats.append({
+                'lap': self.lap_count,
+                'time_s': round(lt, 2),
+                'top_mps': round(self._cur_lap_top, 2),
+                'avg_mps': round(avg_l, 2),
+            })
+            self._cur_lap_top = 0.0
+            self._cur_lap_sum = 0.0
+            self._cur_lap_cnt = 0
             return lt
         return None
 
@@ -647,6 +667,8 @@ class RaceNode(Node):
         c1, c2 = self.car1, self.car2
         self.log['race']['car1_lap_times'] = [round(t, 3) for t in c1.lap_times]
         self.log['race']['car2_lap_times'] = [round(t, 3) for t in c2.lap_times]
+        self.log['race']['car1_lap_stats'] = c1.lap_stats
+        self.log['race']['car2_lap_stats'] = c2.lap_stats
         self.log['race']['car1_fastest_lap'] = round(min(c1.lap_times), 3) if c1.lap_times else None
         self.log['race']['car2_fastest_lap'] = round(min(c2.lap_times), 3) if c2.lap_times else None
         self.log['race']['min_car_distance_m'] = round(self.race_min_dist, 3) if self.race_min_dist < 1e8 else None
