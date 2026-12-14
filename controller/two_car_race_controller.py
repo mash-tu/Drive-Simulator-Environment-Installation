@@ -538,11 +538,12 @@ class RaceNode(Node):
             window = int(min(70, max(24, abs(ds) + 18)))
             start = rear.wp_idx
 
+            passing_now = False
             if rear.car_id == att:
-                # Only overtake on wide straightaways (width >= 1.75m and curvature < 0.45)
+                # Only overtake on wide straightaways (width >= 1.50m and curvature < 0.55)
                 idxs_w = (start + np.arange(window)) % n
                 min_w = float(np.min(self.free_left[idxs_w] + self.free_right[idxs_w]))
-                on_straight = (min_w >= 1.75 and rear.preview_curvature() < 0.45 and front.preview_curvature() < 0.45)
+                on_straight = (min_w >= 1.50 and rear.preview_curvature() < 0.55 and front.preview_curvature() < 0.55)
                 best = None
                 for side in (+1.0, -1.0):
                     a_r = min(self._room(start, window, side), MAX_PASS_OFFSET)
@@ -554,6 +555,7 @@ class RaceNode(Node):
                         best = (score, side, a_r, a_f, total)
                 _, side, a_r, a_f, total = best
                 if on_straight and total >= SEPARATION - 1e-6:
+                    passing_now = True
                     self.pass_side = side
                     t1[rear.car_id] = side * a_r
                     t1[front.car_id] = -side * a_f
@@ -563,12 +565,12 @@ class RaceNode(Node):
                     if abs(gap_m) < 1.6:
                         caps[rear.car_id] = max(0.85, abs(front.speed) * 0.88)
 
-            # rear-end protection (any car closing on another from behind inside the same lane)
+            # rear-end protection (only when NOT actively passing in a separate lane)
             d = np.array([front.x - rear.x, front.y - rear.y])
             fwd = np.array([math.cos(rear.yaw), math.sin(rear.yaw)])
             left = np.array([-fwd[1], fwd[0]])
             lon, lat = float(d @ fwd), float(d @ left)
-            if 0.0 < lon < 1.30 and abs(lat) < 0.50:
+            if not passing_now and 0.0 < lon < 1.25 and abs(lat) < 0.45:
                 caps[rear.car_id] = min(caps[rear.car_id], max(0.80, abs(front.speed) * 0.85))
 
             # track the passing window for min clearance
