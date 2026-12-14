@@ -129,6 +129,10 @@ class RahmanLapController(Node):
         self.lap_count = 0
         self.lap_start_time = None
         self.lap_times = []
+        self.lap_stats = []
+        self._cur_lap_top = 0.0
+        self._cur_lap_sum = 0.0
+        self._cur_lap_cnt = 0
 
         # Publishers
         self.steer_pub = self.create_publisher(Float32, '/autodrive/f1tenth_1/steering_command', 10)
@@ -232,6 +236,12 @@ class RahmanLapController(Node):
                 v_signed = v_mag if dot >= 0.0 else -v_mag
                 self.speed = 0.80 * v_signed + 0.20 * self.speed
                 self.speed_pred = self.speed
+                av = abs(self.speed)
+                if av > self._cur_lap_top:
+                    self._cur_lap_top = av
+                if av > 0.10:
+                    self._cur_lap_sum += av
+                    self._cur_lap_cnt += 1
                 self.prev_ips_x = msg.x
                 self.prev_ips_y = msg.y
                 self.prev_ips_time = now
@@ -324,6 +334,16 @@ class RahmanLapController(Node):
         self.progress_since_lap = 0
         self.lap_count += 1
         self.lap_times.append(lap_time)
+        avg_l = (self._cur_lap_sum / self._cur_lap_cnt) if self._cur_lap_cnt > 0 else 0.0
+        self.lap_stats.append({
+            'lap': self.lap_count,
+            'time_s': round(lap_time, 2),
+            'top_mps': round(self._cur_lap_top, 2),
+            'avg_mps': round(avg_l, 2),
+        })
+        self._cur_lap_top = 0.0
+        self._cur_lap_sum = 0.0
+        self._cur_lap_cnt = 0
         best = min(self.lap_times)
         try:
             tmp = self.summary_path + '.tmp'
@@ -332,6 +352,7 @@ class RahmanLapController(Node):
                     'mode': self.mode,
                     'target_laps': self.target_laps,
                     'lap_times': [round(t, 3) for t in self.lap_times],
+                    'lap_stats': self.lap_stats,
                     'fastest_lap': round(best, 3),
                 }, f, indent=2)
             os.replace(tmp, self.summary_path)

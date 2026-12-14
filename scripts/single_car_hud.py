@@ -88,7 +88,7 @@ def main():
     root.title('F1TENTH Track 1 — Live HUD')
     root.configure(bg='#0f172a')
     root.attributes('-topmost', True)
-    root.geometry('400x430+1500+35')
+    root.geometry('430x460+1470+35')
 
     font10 = ('DejaVu Sans Mono', 10)
     font10_bold = ('DejaVu Sans Mono', 10, 'bold')
@@ -116,13 +116,14 @@ def main():
             pass
 
         laps = last_summary.get('lap_times', [])
+        lap_stats = last_summary.get('lap_stats', [])
         best = f"{last_summary['fastest_lap']:.3f} s" if last_summary.get('fastest_lap') else '--'
         last_lt = f"{laps[-1]:.3f} s" if laps else '--'
         tgt = last_summary.get('target_laps', target_laps)
 
         lines = [
             f"ROSBAG       : {bag_name}",
-            f"{'-'*34}",
+            f"{'-'*38}",
             f"Lap          : {tgt}/{len(laps)}",
             f"Speed        : {node.speed:6.2f} m/s",
             f"Top Speed    : {node.top_speed:6.2f} m/s",
@@ -130,13 +131,17 @@ def main():
             f"Collisions   : {node.collisions}",
             f"Last Lap     : {last_lt}",
             f"Best Lap     : {best}",
-            f"{'-'*34}",
-            f"COMPLETED LAPS:",
+            f"{'-'*38}",
+            f"LAP-BY-LAP (Time | Top/Avg m/s):",
         ]
         if not laps:
             lines.append("  (running Lap 1...)")
-        for i, lt in enumerate(laps, 1):
-            lines.append(f"  Lap {i:2d} : {lt:6.3f} s")
+        for i, lt in enumerate(laps):
+            if i < len(lap_stats):
+                st = lap_stats[i]
+                lines.append(f"  L{i+1:<2d}: {st['time_s']:6.2f}s | {st['top_mps']:.2f}/{st['avg_mps']:.2f} m/s")
+            else:
+                lines.append(f"  L{i+1:<2d}: {lt:6.2f}s")
         body.config(text='\n'.join(lines))
         root.after(200, refresh)
 
