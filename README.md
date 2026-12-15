@@ -80,7 +80,8 @@ final_project/
 ## 5. Official Test Results & Videos
 
 ### Test 1 — 10 Laps Without Collision (`stability` profile)
-- **Video:** [`videos/test1_10_laps_stability.webm`](videos/test1_10_laps_stability.webm)
+- **YouTube Live Demo (AutoDRIVE + RViz2 + Live HUD):** https://youtu.be/scHHLtw0gvg
+- **Telemetry Video:** [`videos/test1_10_laps_stability.webm`](videos/test1_10_laps_stability.webm)
 - **Rosbag:** `rosbags/stability_20261213_190322`
 - **Collisions:** **0** (all 10 laps completed cleanly within `0.340 s` spread)
 - **Fastest Lap (Test 1):** **`42.580 s`** (Lap 1)
@@ -100,8 +101,9 @@ final_project/
 | **Time (s)** | **32.120** | 32.400 | 32.160 |
 
 ### Bonus — One-Simulator Two-Car Race & Collision-Free Overtaking (10 Solo + 10 Race Laps)
+- **YouTube Live Demo (AutoDRIVE + RViz2 + Live HUD):** https://youtu.be/TlnEb2IlThY
 - **Code:** [`bridge/two_car_bridge.py`](bridge/two_car_bridge.py), [`controller/two_car_race_controller.py`](controller/two_car_race_controller.py), [`scripts/runtrack1_race.sh`](scripts/runtrack1_race.sh)
-- **Video:** [`videos/two_car_overtaking_10laps.webm`](videos/two_car_overtaking_10laps.webm)
+- **Telemetry Video:** [`videos/two_car_overtaking_10laps.webm`](videos/two_car_overtaking_10laps.webm)
 - **Summary Data:** [`docs/two_car_race_summary.json`](docs/two_car_race_summary.json)
 - **Rosbag:** `rosbags/two_car_race_20261213_211836`
 - **Phase 1 (Solo, 10 laps):** Car 1 completed 10 laps alone (Fastest: **`35.080 s`**).
