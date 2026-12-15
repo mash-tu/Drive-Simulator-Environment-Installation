@@ -80,7 +80,7 @@ final_project/
 ## 5. Official Test Results & Videos
 
 ### Test 1 — 10 Laps Without Collision (`stability` profile)
-- **YouTube Live Demo (AutoDRIVE + RViz2 + Live HUD):** https://youtu.be/scHHLtw0gvg
+- **YouTube Live Demo:** https://youtu.be/scHHLtw0gvg — *Full live screen recording of the single-car 10-lap stability run inside `Track1_Sim`, showing the AutoDRIVE Simulator, RViz2 map & planned paths, live Font-10 HUD (per-lap times, top/average speed, 0 collisions), and rosbag2 recording.*
 - **Telemetry Video:** [`videos/test1_10_laps_stability.webm`](videos/test1_10_laps_stability.webm)
 - **Rosbag:** `rosbags/stability_20261213_190322`
 - **Collisions:** **0** (all 10 laps completed cleanly within `0.340 s` spread)
@@ -101,7 +101,7 @@ final_project/
 | **Time (s)** | **32.120** | 32.400 | 32.160 |
 
 ### Bonus — One-Simulator Two-Car Race & Collision-Free Overtaking (10 Solo + 10 Race Laps)
-- **YouTube Live Demo (AutoDRIVE + RViz2 + Live HUD):** https://youtu.be/TlnEb2IlThY
+- **YouTube Live Demo:** https://youtu.be/TlnEb2IlThY — *Full live screen recording of both F1TENTH cars racing side-by-side inside one AutoDRIVE Simulator (`Track1_TwoCar_Sim`) for 10 laps with clean straightaway overtakes, zero collisions, RViz2 live car markers, Font-10 HUD telemetry, and rosbag2 recording.*
 - **Code:** [`bridge/two_car_bridge.py`](bridge/two_car_bridge.py), [`controller/two_car_race_controller.py`](controller/two_car_race_controller.py), [`scripts/runtrack1_race.sh`](scripts/runtrack1_race.sh)
 - **Telemetry Video:** [`videos/two_car_overtaking_10laps.webm`](videos/two_car_overtaking_10laps.webm)
 - **Summary Data:** [`docs/two_car_race_summary.json`](docs/two_car_race_summary.json)
